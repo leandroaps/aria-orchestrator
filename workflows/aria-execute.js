@@ -3,7 +3,7 @@ export const meta = {
 	description:
 		"Dispatch an approved run's ready tasks to their owners and accept each one only on observed evidence.",
 	whenToUse:
-		"Called by the orchestrate skill after the owner clicked the approval question and the Lead ran aria run record-approval. Args { run: '<run-id>', tokenLimit?: <output tokens> }: with a limit, no new round is dispatched once this workflow has spent it.",
+		"Called by the orchestrate skill after the owner clicked the approval question and the Lead ran aria run record-approval. Args { run: '<run-id>', tokenLimit?: <output tokens>, maxRounds?: <rounds> }: with a token limit, no new round is dispatched once this workflow has spent it; with maxRounds (1 to look at the first tasks before the rest), it stops after that many rounds.",
 	phases: [
 		{ title: "Gate", detail: "run status and approval before any writer" },
 		{ title: "Dispatch", detail: "start, owner, accept, per ready task" },
@@ -51,6 +51,10 @@ if (!RUN_ID.test(runId)) return { ok: false, diagnosis: `invalid args.run "${run
 const tokenLimit = typeof args === "object" && args !== null && args.tokenLimit !== undefined ? Number(args.tokenLimit) : null;
 if (tokenLimit !== null && !(Number.isInteger(tokenLimit) && tokenLimit > 0)) {
 	return { ok: false, diagnosis: `invalid args.tokenLimit "${args.tokenLimit}" (a positive whole number of output tokens)` };
+}
+const maxRounds = typeof args === "object" && args !== null && args.maxRounds !== undefined ? Number(args.maxRounds) : null;
+if (maxRounds !== null && !(Number.isInteger(maxRounds) && maxRounds > 0 && maxRounds <= MAX_ROUNDS)) {
+	return { ok: false, diagnosis: `invalid args.maxRounds "${args.maxRounds}" (a whole number from 1 to ${MAX_ROUNDS})` };
 }
 
 function invalidStatusField(status) {
@@ -111,6 +115,7 @@ const CONTROL_SCHEMA = {
 		ok: { type: "boolean" },
 		error: { type: "string" },
 		findings: { type: "array", items: { type: "string" } },
+		attempt: { type: "integer" },
 		routing: {
 			type: "object",
 			properties: { decision: { type: "string" }, reason: { type: "string" }, owner: { type: "string" } },
@@ -179,12 +184,18 @@ const outcomes = [];
 let rounds = 0;
 let leadReady = [];
 let stoppedByTokenLimit = false;
+let stoppedByRoundLimit = false;
 while (rounds < MAX_ROUNDS) {
 	// A round dispatches whole tasks; the limit is checked between rounds,
 	// so a task is never cut in half.
 	if (tokenLimit !== null && spent() !== null && spent() >= tokenLimit) {
 		stoppedByTokenLimit = true;
 		log(`token limit reached (${spent()} of ${tokenLimit} output tokens): no new round dispatched`);
+		break;
+	}
+	if (maxRounds !== null && rounds >= maxRounds) {
+		stoppedByRoundLimit = true;
+		log(`round limit reached (${maxRounds}): no new round dispatched`);
 		break;
 	}
 	rounds += 1;
@@ -226,7 +237,21 @@ while (rounds < MAX_ROUNDS) {
 					accepted: { ok: false, findings: ["the owner agent returned null"], routing: failed?.routing },
 				}));
 			}
-			const file = `.aria/handoffs/${runId}-${taskId}.json`;
+			// One file per attempt: the Write tool refuses to overwrite a file the
+			// controller has not read, so a retry reusing the name never reached
+			// accept (P7 round 4).
+			if (!Number.isInteger(started.attempt) || started.attempt < 1) {
+				return control(
+					`aria run fail ${runId} ${taskId} --category other --repro start-returned-no-attempt --json`,
+					`fail:${taskId}`,
+				).then((failed) => ({
+					taskId,
+					started,
+					handoff,
+					accepted: { ok: false, findings: ["aria run start returned no attempt number"], routing: failed?.routing },
+				}));
+			}
+			const file = `.aria/handoffs/${runId}-${taskId}-a${started.attempt}.json`;
 			// The Write tool, never the shell: a heredoc goes through the user's
 			// shell, where `cat` can be an alias (P7 round 3 wrote an empty file).
 			return agent(
@@ -298,11 +323,16 @@ return {
 	outcomes,
 	...tokenReport(),
 	stopped_by_token_limit: stoppedByTokenLimit,
+	stopped_by_round_limit: stoppedByRoundLimit,
 	next:
 		pending.length === 0
 			? "every task is accepted: run aria-review"
+			: stoppedByTokenLimit && rounds === 0
+				? `no round dispatched: tokenLimit ${tokenLimit} is below what the status step spent (${spent()}); to stop after one round, pass maxRounds: 1`
 			: stoppedByTokenLimit
 				? `token limit reached: ${pending.length} task(s) left; run aria-execute again with a new tokenLimit, or continue by hand`
+			: stoppedByRoundLimit
+				? `round limit reached (${maxRounds}): ${pending.length} task(s) left; run aria-execute again to continue`
 			: leadReady.length > 0
 				? `lead tasks ready for the main session: ${leadReady.join(", ")}`
 				: status.state === "blocked"

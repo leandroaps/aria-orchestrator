@@ -159,13 +159,18 @@ With `status: "failed"`, every finding carries `requirement`, `owner`,
 `expected`, `observed` and `reproduction`; without them it is prose that
 cannot be routed. A read-only auditor's `changed_files` is always empty.
 
-Keep each handoff in `.aria/handoffs/<run-id>-<task>.json`, written with
-the Write tool (a heredoc goes through the user's shell, whose `cat` may be
-an alias), then:
+Keep each handoff in `.aria/handoffs/<run-id>-<task>-a<attempt>.json` (the
+attempt `aria run start` returned), written with the Write tool (a heredoc
+goes through the user's shell, whose `cat` may be an alias), then:
 
 ```bash
-aria run accept <run-id> <task> .aria/handoffs/<run-id>-<task>.json
+aria run accept <run-id> <task> .aria/handoffs/<run-id>-<task>-a<attempt>.json
 ```
+
+A retry is compared with the tree from before the first attempt: whatever
+an earlier attempt left in the tree is still part of the task's change, and
+its handoff lists it. Never commit or revert a failed attempt's change
+yourself to get past `accept`.
 
 `accept` compares the handoff with the real change since `start`, checks
 every changed file against `allowed_paths`, and runs the task's
@@ -218,8 +223,10 @@ plus the project's own closing commands (its build and full test suite).
 
 Once the gates pass and the final security review leaves nothing that
 blocks closing, `aria run close <run-id>` moves the run to
-`ready_for_review` (`aria-review` runs it itself). It refuses while a task
-is not accepted or the accepted change is not committed.
+`ready_for_review` (`aria-review` runs it itself) and frees the run's locks,
+so the next spec can start in the same worktree. It refuses while a task is
+not accepted or a file of the accepted change is not committed; files in no
+task's change do not count. Never cancel a run that is `ready_for_review`.
 
 Update `Status:` in the spec's three files to what actually exists, never
 optimistic; list any requirement left unverified, with the reason. Mark the
@@ -249,7 +256,9 @@ Every workflow returns `tokens`, the output tokens it spent itself, and
 result. When the owner sets a budget, pass it to `aria-execute` as
 `tokenLimit`: no new round of tasks is dispatched once the workflow has
 spent it, and the result says how many tasks are left. A round is never cut
-in half.
+in half. A token limit is a budget, not a pause: to look at the first tasks
+before the rest (a red test run before the code), pass `maxRounds: 1` and
+run `aria-execute` again afterwards.
 
 Workflows run in the background. While one runs, end your turn: its
 completion notification wakes you. Do not poll the run with a monitor, a

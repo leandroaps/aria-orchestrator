@@ -381,6 +381,68 @@ test("run close: once every task is accepted and committed, the run is ready for
 	assert.match(again.json().reason, /already ready_for_review/);
 });
 
+// P7 round 4: a file in no task's delta (a local settings file ignored only
+// by the user's global git ignore) blocked `close`, and a closed run kept
+// the worktree lock, so the next spec could not start until a cancel.
+test("run close: files outside the accepted change do not block it, and it frees the worktree", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	run(root, ["start", runId, "T1"]);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	assert.equal(run(root, ["accept", runId, "T1", handoff(root, "t1.json", HANDOFF_T1)]).code, 0);
+	for (const [id, requirement] of [["T2", "R1.2"], ["T3", "R1.3"]]) {
+		run(root, ["start", runId, id]);
+		const body = { ...HANDOFF_T1, task: id, changed_files: [], requirements: { [requirement]: "ok" }, evidence: { [requirement]: "node tools/check.mjs" } };
+		assert.equal(run(root, ["accept", runId, id, handoff(root, `${id}.json`, body)]).code, 0);
+	}
+	git(root, ["add", "src/lib/new.txt"]);
+	git(root, ["commit", "-q", "-m", "accepted change"]);
+	writeFile(root, "local-notes.txt", "not part of the run\n");
+
+	const closed = run(root, ["close", runId]);
+	assert.equal(closed.code, 0, closed.stdout);
+	assert.equal(closed.json().state, "ready_for_review");
+	const key = `worktree:${createHash("sha256").update(root).digest("hex").slice(0, 16)}`;
+	assert.deepEqual(closed.json().released, [key]);
+	assert.equal(run(root, ["recover-lock", key]).json().reason, "no such lock");
+});
+
+// P7 round 4: a retry started from a tree that already held the failed
+// attempt's change, so that change left the delta and was never checked
+// against the territory, and `cancel` listed nothing for the failed task.
+test("run start: a retry is checked against the tree before the first attempt", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	run(root, ["start", runId, "T1"]);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	writeFile(root, "docs/outside.txt", "outside the territory\n");
+	const first = run(root, ["accept", runId, "T1", handoff(root, "t1.json", HANDOFF_T1)]);
+	assert.equal(first.code, 1);
+	assert.match(first.json().findings.join("\n"), /outside the allowed_paths of T1: docs\/outside.txt/);
+
+	const retry = run(root, ["start", runId, "T1"]);
+	assert.equal(retry.code, 0, retry.stdout);
+	assert.equal(retry.json().attempt, 2);
+	const second = run(root, ["accept", runId, "T1", handoff(root, "t1b.json", HANDOFF_T1)]);
+	assert.equal(second.code, 1, "the earlier change is still outside the territory");
+	assert.match(second.json().findings.join("\n"), /outside the allowed_paths of T1: docs\/outside.txt/);
+
+	const cancelled = run(root, ["cancel", runId, "--reason", "test"]);
+	assert.deepEqual(cancelled.json().unaccepted_paths, { T1: ["docs/outside.txt", "src/lib/new.txt"] });
+});
+
+// P7 round 4: a worker listed its change by absolute path.
+test("run accept: an absolute path inside the repository counts as its relative path", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	run(root, ["start", runId, "T1"]);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	const body = { ...HANDOFF_T1, changed_files: [join(root, "src/lib/new.txt")] };
+	const accepted = run(root, ["accept", runId, "T1", handoff(root, "t1.json", body)]);
+	assert.equal(accepted.code, 0, accepted.stdout);
+	assert.deepEqual(accepted.json().delta, ["src/lib/new.txt"]);
+});
+
 test("aria --help lists the run commands", () => {
 	const result = aria(["--help"], { cwd: process.cwd() });
 	assert.equal(result.code, 0);

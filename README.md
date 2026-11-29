@@ -128,6 +128,7 @@ dir, so every worktree sees them.
 | `run resume <run-id>` | Revalidates every task after an interruption |
 | `run recover-lock <key>` | Frees a lock only when its holder provably stopped using it |
 | `run cancel <run-id> --reason <text>` | Ends a superseded run and releases its locks |
+| `run close <run-id>` | Every task accepted and its change committed: `ready_for_review`, locks released |
 | `run select <run-id> [--pr <n>]` | Names the run `/loop` follows |
 | `run observe [--checks <text>] [--head <sha>]` | One loop tick: `work`, `idle` or `stop`, with the reason |
 
@@ -182,7 +183,8 @@ most expensive. `aria validate workflows` reports an `agent()` call that
 names no model, directly or through a plugin agent. Every workflow returns
 the output tokens it spent itself (`tokens`) and the turn's total
 (`turn_tokens`), and `aria-execute` takes a `tokenLimit` on its own spend,
-after which it dispatches no new round.
+after which it dispatches no new round, and a `maxRounds`, after which it
+stops so the Lead can look at the first tasks.
 
 Spec templates live in [`templates/spec/`](templates/spec/). In a
 repository with the plugin installed, workflows run as
