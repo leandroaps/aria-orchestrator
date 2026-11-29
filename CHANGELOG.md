@@ -122,6 +122,11 @@
     relative path;
   - `aria-execute` writes each attempt's handoff to its own file, and takes
     `maxRounds`; a token limit that stops it before any round says so.
+- Fixes from the fifth P7 run:
+  - the start step of `aria-execute` requires the attempt number, which
+    names the handoff file;
+  - the tool guard denies a subagent a heredoc fed to an interpreter as
+    opaque code, instead of reading its body as shell.
 - Model and token control: `lib/model-policy.mjs` fixes the model and
   effort of every agent and skill the plugin ships (`presenter` moves to
   Haiku, `orchestrate` to medium effort, `reality-check` to low).

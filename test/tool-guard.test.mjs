@@ -197,6 +197,25 @@ test("a heredoc body is data, unless an interpreter runs it", (t) => {
 	]);
 });
 
+// Plan 0001 P7, round 5: the guard read the Python fed to `python3 -` as
+// shell, denied `=> (lowercase` as a write outside the territory, and would
+// have let the same script through had nothing looked like a redirect.
+// Code fed to an interpreter on stdin is opaque, like `python -c`.
+test("a heredoc fed to an interpreter is opaque code, denied with that reason", (t) => {
+	const root = workspace(t);
+	startTask(root);
+	for (const command of [
+		"python3 - <<'E'\ns = s.replace('a', \"(m) => (lowercase ? m : m)\")\nopen('src/lib/a.mjs', 'w').write(s)\nE",
+		"python3 - <<'E'\nopen('src/app/x.txt', 'w').write('x')\nE",
+		"cd src/lib; perl - <<EOF\nprint 1\nEOF",
+	]) {
+		const result = decide({ cwd: root, ...bash(command, backend) }, { root });
+		assert.equal(result?.hookSpecificOutput?.permissionDecision, "deny", command);
+		assert.match(result.hookSpecificOutput.permissionDecisionReason, /code fed to an interpreter on stdin is not allowed to "backend"/, command);
+	}
+	check(root, [["the lead may still run one", bash("python3 - <<'E'\nprint(1)\nE"), false]]);
+});
+
 // Plan 0001 P7, round 2: the Lead's `mkdir -p .aria/handoffs` before writing
 // a handoff was denied, because the directory itself is not inside
 // `.aria/handoffs/**`. Creating a directory a territory lives in writes

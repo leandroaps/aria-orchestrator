@@ -29,7 +29,7 @@ import { pathToFileURL } from "node:url";
 import { REGISTRY_DIR, resolveCommonDir } from "../lib/approval-registry.mjs";
 import { STATE_DIR, loadConfig } from "../lib/config.mjs";
 import { buildExecutionGraph, pathFitsTerritory } from "../lib/execution-graph.mjs";
-import { shellTokens, withoutHeredocBodies } from "../lib/shell-tokens.mjs";
+import { feedsInterpreterHeredoc, shellTokens, withoutHeredocBodies } from "../lib/shell-tokens.mjs";
 
 const WRITE_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 // Agents of the workflow control steps (and the generic ones of the manual
@@ -523,6 +523,9 @@ export function decide(payload, { root }) {
 			return problem ? deny(`read-only auditor: ${problem}`) : null;
 		}
 		if (actor !== "lead") {
+			if (feedsInterpreterHeredoc(command)) {
+				return deny(`code fed to an interpreter on stdin is not allowed to "${actor}" during the task: edit files with the Edit or Write tool`);
+			}
 			for (const [pattern, label] of OPAQUE_OR_GIT_WRITE) {
 				if (pattern.test(command)) return deny(`${label} is not allowed to "${actor}" during the task`);
 			}

@@ -17,7 +17,7 @@ function executeTeam({ task, work, attempt = 1 }) {
 	let statusCalls = 0;
 	const calls = [];
 	const agentImpl = async (prompt, options) => {
-		calls.push({ label: options.label, agentType: options.agentType, prompt });
+		calls.push({ label: options.label, agentType: options.agentType, prompt, schema: options.schema });
 		const [kind] = options.label.split(":");
 		if (kind === "status") {
 			statusCalls += 1;
@@ -183,6 +183,16 @@ test("aria-execute writes each attempt's handoff to its own file", async () => {
 	const file = `.aria/handoffs/${RUN}-T1-a2.json`;
 	assert.ok(accept.prompt.includes(`JSON to ${file} with the Write tool`), accept.prompt);
 	assert.ok(accept.prompt.includes(`aria run accept ${RUN} T1 ${file} --json`), accept.prompt);
+});
+
+// Round 5: the controller put "attempt=1" in its findings text and left the
+// optional attempt field out, so a good T1 was failed.
+test("aria-execute requires the attempt field from the start step", async () => {
+	const team = executeTeam({ task: { id: "T1", owner: "test", agent_type: "test" }, work: () => handoff });
+	await runWorkflow("aria-execute", { run: RUN }, team.agentImpl);
+	const start = team.calls.find((call) => call.label === "start:T1");
+	assert.ok(start.schema.required.includes("attempt"), JSON.stringify(start.schema.required));
+	assert.match(start.prompt, /"attempt"/);
 });
 
 test("aria-execute records a failure when start returns no attempt number", async () => {

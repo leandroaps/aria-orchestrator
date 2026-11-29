@@ -152,11 +152,19 @@ const HANDOFF_SCHEMA = {
 	required: ["agent", "task", "status", "requirements", "changed_files", "verification", "findings", "blocked_by", "next"],
 };
 
-function control(command, label) {
+// The start step's attempt names the handoff file; a controller left the
+// optional field out and wrote "attempt=1" in prose (P7 round 5).
+const START_SCHEMA = {
+	...CONTROL_SCHEMA,
+	properties: { ...CONTROL_SCHEMA.properties, attempt: { type: ["integer", "null"] } },
+	required: ["ok", "attempt"],
+};
+
+function control(command, label, schema = CONTROL_SCHEMA, extra = "") {
 	return agent(
-		`Run exactly this command from the repository root and return its JSON output fields; do not edit any file and do not run anything else:
+		`Run exactly this command from the repository root and return its JSON output fields${extra}; do not edit any file and do not run anything else:
 ${command}`,
-		{ label, phase: "Dispatch", agentType: CONTROLLER, schema: CONTROL_SCHEMA },
+		{ label, phase: "Dispatch", agentType: CONTROLLER, schema },
 	);
 }
 
@@ -208,7 +216,12 @@ while (rounds < MAX_ROUNDS) {
 
 	const results = await pipeline(
 		batch,
-		(taskId) => control(`aria run start ${runId} ${taskId} --json`, `start:${taskId}`).then((started) => ({ taskId, started })),
+		(taskId) => control(
+				`aria run start ${runId} ${taskId} --json`,
+				`start:${taskId}`,
+				START_SCHEMA,
+				'. Put the output\'s attempt number in "attempt" (null when ok is false)',
+			).then((started) => ({ taskId, started })),
 		({ taskId, started }) => {
 			if (!started || !started.ok) return { taskId, started, handoff: null, skipped: true };
 			const owner = owners.get(taskId);
