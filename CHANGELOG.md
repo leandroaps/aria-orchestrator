@@ -112,6 +112,16 @@
     while a workflow holds a running task, instead of polling it;
   - the skill forbids editing a worker's handoff, and the `security` agent
     stays inside the repository under review.
+- Fixes from the fourth P7 run:
+  - `aria run close` checks only the files of the accepted change and
+    releases the run's locks;
+  - a retry keeps the base tree of the task's first attempt, so a failed
+    attempt's change is still checked against the territory and listed by
+    `cancel`;
+  - `aria run accept` reads an absolute path inside the repository as its
+    relative path;
+  - `aria-execute` writes each attempt's handoff to its own file, and takes
+    `maxRounds`; a token limit that stops it before any round says so.
 - Model and token control: `lib/model-policy.mjs` fixes the model and
   effort of every agent and skill the plugin ships (`presenter` moves to
   Haiku, `orchestrate` to medium effort, `reality-check` to low).

@@ -13,7 +13,7 @@ function statusWith(tasks, dispatchable) {
 
 // A run with one task: status, then start, work and accept; the second
 // status reports it completed.
-function executeTeam({ task, work }) {
+function executeTeam({ task, work, attempt = 1 }) {
 	let statusCalls = 0;
 	const calls = [];
 	const agentImpl = async (prompt, options) => {
@@ -25,7 +25,7 @@ function executeTeam({ task, work }) {
 				? statusWith([{ ...task, state: "pending" }], [task.id])
 				: { ...statusWith([{ ...task, state: "completed" }], []), state: "running" };
 		}
-		if (kind === "start") return { ok: true };
+		if (kind === "start") return { ok: true, attempt };
 		if (kind === "work") return work(options);
 		if (kind === "accept") return { ok: true, findings: [] };
 		if (kind === "fail") return { ok: true, routing: { decision: "route_to_owner", owner: task.owner } };
@@ -171,6 +171,62 @@ test("every workflow reports its own tokens, not the turn's, and the limit count
 
 	const reviewed = await runWorkflow("aria-review", { run: RUN }, reviewTeam().agentImpl, { tokensPerAgent: 10, spentBefore: 7 });
 	assert.equal(reviewed.result.tokens, reviewed.calls.length * 10);
+});
+
+// Round 4: the controller could not overwrite the first attempt's handoff
+// (the Write tool refuses a file it has not read), so every retry failed
+// before accept ran.
+test("aria-execute writes each attempt's handoff to its own file", async () => {
+	const team = executeTeam({ task: { id: "T1", owner: "test", agent_type: "test" }, work: () => handoff, attempt: 2 });
+	await runWorkflow("aria-execute", { run: RUN }, team.agentImpl);
+	const accept = team.calls.find((call) => call.label === "accept:T1");
+	const file = `.aria/handoffs/${RUN}-T1-a2.json`;
+	assert.ok(accept.prompt.includes(`JSON to ${file} with the Write tool`), accept.prompt);
+	assert.ok(accept.prompt.includes(`aria run accept ${RUN} T1 ${file} --json`), accept.prompt);
+});
+
+test("aria-execute records a failure when start returns no attempt number", async () => {
+	const team = executeTeam({ task: { id: "T1", owner: "test", agent_type: "test" }, work: () => handoff, attempt: null });
+	await runWorkflow("aria-execute", { run: RUN }, team.agentImpl);
+	assert.equal(team.calls.some((call) => call.label === "accept:T1"), false);
+	const fail = team.calls.find((call) => call.label === "fail:T1");
+	assert.match(fail.prompt, /--repro start-returned-no-attempt/);
+});
+
+// Round 4: to look at T1 before T2, the Lead passed tokenLimit: 1; the
+// status step alone spent more, and nothing was dispatched.
+test("aria-execute stops after maxRounds rounds, and says why a token limit dispatched nothing", async () => {
+	let statusCalls = 0;
+	const labels = [];
+	const t1 = { id: "T1", owner: "test", agent_type: "test" };
+	const t2 = { id: "T2", owner: "test", agent_type: "test" };
+	const agentImpl = async (prompt, options) => {
+		labels.push(options.label);
+		const [kind] = options.label.split(":");
+		if (kind === "status") {
+			statusCalls += 1;
+			return statusCalls === 1
+				? statusWith([{ ...t1, state: "pending" }, { ...t2, state: "pending" }], ["T1"])
+				: { ...statusWith([{ ...t1, state: "completed" }, { ...t2, state: "pending" }], ["T2"]), state: "running" };
+		}
+		if (kind === "start") return { ok: true, attempt: 1 };
+		if (kind === "work") return { ...handoff, task: options.label.split(":")[1] };
+		if (kind === "accept") return { ok: true, findings: [] };
+		throw new Error(`unexpected agent ${options.label}`);
+	};
+	const { result } = await runWorkflow("aria-execute", { run: RUN, maxRounds: 1 }, agentImpl);
+	assert.ok(labels.includes("work:T1"));
+	assert.equal(labels.includes("work:T2"), false);
+	assert.equal(result.stopped_by_round_limit, true);
+	assert.match(result.next, /round limit reached \(1\): 1 task\(s\) left/);
+
+	const invalid = await runWorkflow("aria-execute", { run: RUN, maxRounds: 0 }, agentImpl);
+	assert.match(invalid.result.diagnosis, /invalid args.maxRounds/);
+
+	statusCalls = 0;
+	const starved = await runWorkflow("aria-execute", { run: RUN, tokenLimit: 1 }, agentImpl, { tokensPerAgent: 768 });
+	assert.equal(starved.calls.some((call) => call.label.startsWith("work:")), false);
+	assert.match(starved.result.next, /no round dispatched: tokenLimit 1 is below what the status step spent \(768\); to stop after one round, pass maxRounds: 1/);
 });
 
 function reviewTeam({ gateExit = 0 } = {}) {

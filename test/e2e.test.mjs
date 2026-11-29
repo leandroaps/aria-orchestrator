@@ -122,7 +122,7 @@ test("a full run: plan, the owner's click, execute, review", async (t) => {
 	assert.deepEqual(team.guardLog.filter((entry) => entry.denied), []);
 	// Every handoff the controller wrote is on disk, as the workflow said.
 	for (const task of ["T1", "T2", "T3"]) {
-		assert.equal(JSON.parse(readFileSync(join(root, ".aria", "handoffs", `${runId}-${task}.json`), "utf8")).task, task);
+		assert.equal(JSON.parse(readFileSync(join(root, ".aria", "handoffs", `${runId}-${task}-a1.json`), "utf8")).task, task);
 	}
 
 	// The Lead commits the accepted change; the review gates pass.
