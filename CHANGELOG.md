@@ -9,6 +9,9 @@
 
 ### Added
 
+- `/aria-orchestrator:help` lists every slash command, grouped, runs
+  `aria --help` for the `aria` commands and ends with the three first steps.
+  A test fails when a skill is missing from it (spec 0004).
 - ARIA runs on its own repository: `aria.config.json` with two project
   agents in `.claude/agents/` (`engine` for `lib/`, `bin/`, `hooks/`,
   `workflows/` and `schema/`; `content` for skills, agent definitions,
