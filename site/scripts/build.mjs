@@ -4,7 +4,7 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fetchReleases, loadStatus, loadTokens } from "../src/data.mjs";
+import { fetchReleases, loadTokens } from "../src/data.mjs";
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const REPO_ROOT = join(SITE, "..");
@@ -12,7 +12,6 @@ const DIST = join(SITE, "dist");
 
 const { LOCALES, render } = await import(join(SITE, "dist-ssr", "render.js"));
 
-const status = loadStatus(join(REPO_ROOT, "docs", "plan", "status.json"));
 const tokens = loadTokens(join(REPO_ROOT, "assets", "brand", "brand-tokens.json"));
 const releases = await fetchReleases({
 	repo: "leandroaps/aria-orchestrator",
@@ -26,6 +25,6 @@ cpSync(join(SITE, "public"), DIST, { recursive: true });
 for (const { code, path } of LOCALES) {
 	const file = join(DIST, path, "index.html");
 	mkdirSync(dirname(file), { recursive: true });
-	writeFileSync(file, render({ locale: code, status, releases, tokens }));
+	writeFileSync(file, render({ locale: code, releases, tokens }));
 }
 console.log(`Built ${LOCALES.length} pages with ${releases.length} release(s) into dist/.`);

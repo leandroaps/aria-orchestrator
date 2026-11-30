@@ -1,35 +1,55 @@
 {
   "description": "O ARIA simplifica o ciclo de vida do desenvolvimento de software com orquestração inteligente de múltiplos agentes.",
+  "how": {
+    "title": "Como funciona",
+    "steps": [
+      {
+        "name": "Spec",
+        "text": "Você descreve a mudança em critérios de aceitação numerados e tarefas, cada uma de um agente."
+      },
+      {
+        "name": "Plano",
+        "text": "O ARIA confronta a spec com o código e monta o plano; a segurança revisa quando código sensível é tocado."
+      },
+      {
+        "name": "Aprovação",
+        "text": "Nada roda até você clicar para aprovar o plano. Um \"sim\" digitado não aprova nada."
+      },
+      {
+        "name": "Execução",
+        "text": "Cada agente escreve só nos próprios caminhos. Os hooks negam todo o resto."
+      },
+      {
+        "name": "Revisão",
+        "text": "As verificações de cada tarefa rodam de novo sobre a mudança real antes do aceite, e uma revisão final fecha a execução."
+      }
+    ]
+  },
   "install": {
     "title": "Instalação",
+    "requirements": "Requer Claude Code, Node.js 24 e git. O GitHub CLI (gh) é usado para pull requests.",
     "intro": "No Claude Code:",
-    "prealpha": "Pré-alfa: ainda não utilizável. A v0.1.0 é publicada após a validação real.",
-    "latest": "Última release: {tag}.",
+    "latest": "Fixado na release mais recente, {tag}.",
+    "firstSteps": "Primeiros passos",
+    "steps": [
+      {
+        "command": "aria.config.json",
+        "text": "Copie templates/aria.config.json para a raiz do seu repositório e defina os caminhos que cada agente pode escrever."
+      },
+      {
+        "command": "/aria-orchestrator:spec",
+        "text": "Escreva uma spec: critérios de aceitação numerados e tarefas, cada uma com um dono."
+      },
+      {
+        "command": "/aria-orchestrator:orchestrate <spec>",
+        "text": "Execute. Nada é escrito antes de você aprovar o plano."
+      }
+    ],
     "config": "Configurar um repositório"
-  },
-  "status": {
-    "title": "Status",
-    "states": {
-      "done": "Concluída",
-      "in-progress": "Em andamento",
-      "next": "A seguir"
-    },
-    "phases": {
-      "P0": "Estrutura inicial",
-      "P1": "Motor",
-      "P2": "Configuração",
-      "P3": "CLI",
-      "P4": "Hooks",
-      "P5": "Skills, agentes, workflows",
-      "P6": "Teste de ponta a ponta",
-      "P7": "Validação real",
-      "P8": "Migração do Bernardo (separada, depois)"
-    },
-    "plan": "Ler o plano"
   },
   "releases": {
     "title": "Releases",
-    "empty": "Nenhuma release ainda. Veja o status acima.",
+    "empty": "Nenhuma release ainda.",
     "prerelease": "pré-release",
     "all": "Todas as releases"
   },

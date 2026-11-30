@@ -13,11 +13,5 @@
     "agents",
     "workflow"
   ],
-  "icon": "assets/brand/aria-icon.png",
-  "network": {
-    "hosts": [
-      "github.com",
-      "api.github.com"
-    ]
-  }
+  "icon": "assets/brand/aria-icon.png"
 }

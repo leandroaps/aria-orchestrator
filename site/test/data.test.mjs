@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fetchReleases, loadStatus, loadTokens, normalizeReleases } from "../src/data.mjs";
+import { fetchReleases, loadTokens, normalizeReleases } from "../src/data.mjs";
 
 const repoFile = (relative) => fileURLToPath(new URL(`../../${relative}`, import.meta.url));
 
@@ -84,10 +84,7 @@ test("fetchReleases without a token, when not required, warns once and returns n
 	assert.equal(warn.mock.callCount(), 1);
 });
 
-test("loadStatus and loadTokens read the repository's files", () => {
-	const status = loadStatus(repoFile("docs/plan/status.json"));
-	assert.equal(status.phases.length, 9);
-	assert.deepEqual(status.phases[0], { id: "P0", title: "Scaffold", state: "done" });
+test("loadTokens reads the repository's brand tokens", () => {
 	assert.deepEqual(loadTokens(repoFile("assets/brand/brand-tokens.json")), {
 		midnight: "#0B1020",
 		snow: "#F8FAFC",

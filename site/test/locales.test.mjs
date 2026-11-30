@@ -5,7 +5,6 @@ import { test } from "node:test";
 const read = (relative) => JSON.parse(readFileSync(new URL(relative, import.meta.url), "utf8"));
 const LOCALES = ["en-US", "pt-BR", "es-ES"];
 const strings = Object.fromEntries(LOCALES.map((code) => [code, read(`../src/locales/${code}.json`)]));
-const status = read("../../docs/plan/status.json");
 
 // Every leaf key, as a dotted path.
 function keys(object, prefix = "") {
@@ -25,15 +24,13 @@ test("every locale has exactly the en-US keys, none empty", () => {
 	}
 });
 
-test("every phase in status.json has a title in every locale", () => {
-	for (const code of LOCALES) {
-		for (const { id } of status.phases) assert.ok(strings[code].status.phases[id], `${code}: ${id}`);
-	}
-	assert.deepEqual(
-		status.phases.map(({ id, title }) => [id, title]),
-		status.phases.map(({ id }) => [id, strings["en-US"].status.phases[id]]),
-		"en-US titles are the plan's titles",
-	);
+test("how it works has the same five steps in every locale", () => {
+	for (const code of LOCALES) assert.equal(strings[code].how.steps.length, 5, code);
+});
+
+test("first steps name the same commands in every locale", () => {
+	const commands = (code) => strings[code].install.steps.map((step) => step.command);
+	for (const code of LOCALES) assert.deepEqual(commands(code), commands("en-US"), code);
 });
 
 test("footer texts are the owner's exact copy", () => {
@@ -53,7 +50,6 @@ test("footer texts are the owner's exact copy", () => {
 
 test("fixed English copy from the spec", () => {
 	const en = strings["en-US"];
-	assert.equal(en.install.prealpha, "Pre-alpha: not usable yet. v0.1.0 is tagged after real validation.");
-	assert.equal(en.install.latest, "Latest release: {tag}.");
-	assert.equal(en.releases.empty, "No release yet. See the status above.");
+	assert.equal(en.install.latest, "Pinned to the latest release, {tag}.");
+	assert.equal(en.releases.empty, "No release yet.");
 });
