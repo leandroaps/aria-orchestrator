@@ -38,7 +38,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T3** Write the `help` skill, its README line, the CHANGELOG entry and the spec's `Status:` (`content`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6
+- [ ] **T3** Write the `help` skill, its README line and the CHANGELOG entry (`content`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6
 
   ```yaml task-meta
   id: T3
@@ -47,9 +47,6 @@
     - skills/help/SKILL.md
     - README.md
     - CHANGELOG.md
-    - docs/specs/0004-help/requirements.md
-    - docs/specs/0004-help/design.md
-    - docs/specs/0004-help/tasks.md
   verification:
     - npm test
     - node bin/aria.mjs validate contracts
@@ -59,4 +56,4 @@
 
 - [ ] Every R#.# verified by `npm test`, with every earlier test still green.
 - [ ] `/aria-orchestrator:help` run once in a session, its output in the pull request.
-- [ ] `Status:` updated in the three files.
+- [ ] `Status:` updated in the three files (by the Lead at close-out).
