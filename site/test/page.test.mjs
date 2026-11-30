@@ -5,7 +5,6 @@ import { test } from "node:test";
 // Built by `npm run build`, which `npm test` runs first (pretest).
 import { LOCALES, render } from "../dist-ssr/render.js";
 
-const status = JSON.parse(readFileSync(new URL("../../docs/plan/status.json", import.meta.url), "utf8"));
 const tokens = { midnight: "#0B1020", snow: "#F8FAFC", violet: "#7C3AED", lavender: "#A78BFA", muted: "#94A3B8" };
 const RELEASE = {
 	tag: "v0.1.0",
@@ -14,7 +13,7 @@ const RELEASE = {
 	url: "https://github.com/leandroaps/aria-orchestrator/releases/tag/v0.1.0",
 	prerelease: false,
 };
-const page = (options = {}) => render({ locale: "en-US", status, releases: [], tokens, ...options });
+const page = (options = {}) => render({ locale: "en-US", releases: [], tokens, ...options });
 const section = (html, id) => html.match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`))[0];
 
 test("signature copy, in English in every locale", () => {
@@ -38,46 +37,53 @@ test("the name's meaning sits right under it, before the descriptor, in every lo
 	}
 });
 
-test("install shows the commands and the pre-alpha line without releases", () => {
+test("without a release, install shows unpinned commands and no release line", () => {
 	const install = section(page(), "install");
-	assert.ok(install.includes("/plugin marketplace add leandroaps/aria-orchestrator"));
+	assert.ok(install.includes("/plugin marketplace add leandroaps/aria-orchestrator\n"));
 	assert.ok(install.includes("/plugin install aria-orchestrator@aria"));
-	assert.ok(install.includes("Pre-alpha: not usable yet. v0.1.0 is tagged after real validation."));
-});
-
-test("install names the latest release when one exists", () => {
-	const install = section(page({ releases: [RELEASE] }), "install");
-	assert.ok(install.includes("Latest release: v0.1.0."));
+	assert.ok(!install.includes("Pinned to"));
 	assert.ok(!install.includes("Pre-alpha"));
 });
 
-test("status rows match status.json, with the state as word and symbol", () => {
-	const rows = [...section(page(), "status").matchAll(/<li[^>]*data-state="([^"]+)"[\s\S]*?<\/li>/g)];
-	assert.equal(rows.length, 9);
-	assert.deepEqual(
-		rows.map((row) => row[1]),
-		status.phases.map((phase) => phase.state),
-	);
-	// Expectations come from status.json, so updating a phase never needs a
-	// test change here.
-	const symbols = { done: "✓", "in-progress": "→", next: "○" };
-	const words = { done: "Done", "in-progress": "In progress", next: "Next" };
-	status.phases.forEach(({ id, title, state }, index) => {
-		const row = rows[index][0];
-		for (const text of [symbols[state], id, title, words[state]]) assert.ok(row.includes(text), `${id}: ${text}`);
-	});
-	const inProgress = status.phases.filter((phase) => phase.state === "in-progress").length;
-	assert.equal(rows.filter((row) => row[0].includes("→")).length, inProgress);
+test("with a release, the marketplace command is pinned to its tag", () => {
+	const install = section(page({ releases: [RELEASE] }), "install");
+	assert.ok(install.includes("/plugin marketplace add leandroaps/aria-orchestrator#v0.1.0"));
+	assert.ok(install.includes("Pinned to the latest release, v0.1.0."));
 });
 
-test("status words are translated", () => {
-	const pt = section(page({ locale: "pt-BR", status: { phases: [{ id: "P3", state: "in-progress" }] } }), "status");
-	assert.ok(pt.includes("Em andamento"));
-	assert.ok(pt.includes("CLI"));
+test("install lists the requirements and the first steps, in order", () => {
+	const install = section(page({ releases: [RELEASE] }), "install");
+	assert.ok(install.includes("Requires Claude Code, Node.js 24 and git."));
+	const steps = ["aria.config.json", "/aria-orchestrator:spec", "/aria-orchestrator:orchestrate &lt;spec&gt;"].map((text) =>
+		install.indexOf(`<code>${text}</code>`),
+	);
+	assert.ok(steps.every((index) => index > install.indexOf("<pre>")), "after the commands");
+	assert.deepEqual([...steps].sort((x, y) => x - y), steps);
+});
+
+test("how it works: five named steps, translated", () => {
+	const how = section(page(), "how");
+	const names = [...how.matchAll(/<span class="name">([^<]+)<\/span>/g)].map((match) => match[1]);
+	assert.deepEqual(names, ["Spec", "Plan", "Approval", "Build", "Review"]);
+	assert.ok(section(page({ locale: "pt-BR" }), "how").includes("Aprovação"));
+	assert.ok(section(page({ locale: "es-ES" }), "how").includes("Aprobación"));
+});
+
+test("the page shows no plan status and no link to the plan", () => {
+	const html = page();
+	assert.ok(!html.includes('id="status"'));
+	assert.ok(!html.includes("docs/plan"));
+});
+
+test("how it works comes before install, and install before releases", () => {
+	const html = page();
+	const order = ['id="how"', 'id="install"', 'id="releases"'].map((id) => html.indexOf(id));
+	assert.ok(order.every((index) => index > 0));
+	assert.deepEqual([...order].sort((x, y) => x - y), order);
 });
 
 test("releases: empty state, rows with a localized date, prerelease label", () => {
-	assert.ok(section(page(), "releases").includes("No release yet. See the status above."));
+	assert.ok(section(page(), "releases").includes("No release yet."));
 	const releases = section(page({ releases: [RELEASE, { ...RELEASE, tag: "v0.1.0-rc.1", prerelease: true }] }), "releases");
 	assert.ok(releases.includes(`href="${RELEASE.url}"`));
 	assert.ok(releases.includes("Dec 1, 2026"));
