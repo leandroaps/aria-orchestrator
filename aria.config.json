@@ -1,0 +1,73 @@
+{
+  "$schema": "https://raw.githubusercontent.com/leandroaps/aria-orchestrator/main/schema/aria.config.schema.json",
+  "version": 1,
+  "locale": "en",
+  "agents": {
+    "engine": {
+      "mode": "write",
+      "category": "implementation",
+      "allowedPaths": [
+        "lib/**",
+        "bin/**",
+        "hooks/**",
+        "workflows/**",
+        "schema/**"
+      ],
+      "defaultVerification": [
+        "npm test"
+      ]
+    },
+    "content": {
+      "mode": "write",
+      "category": "content",
+      "allowedPaths": [
+        "skills/**",
+        "agents/**",
+        "templates/**",
+        "locales/**",
+        "docs/**",
+        "README.md",
+        "CHANGELOG.md",
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "defaultVerification": [
+        "npm test",
+        "node bin/aria.mjs validate contracts"
+      ]
+    },
+    "test": {
+      "mode": "write",
+      "category": "test",
+      "allowedPaths": [
+        "test/**"
+      ],
+      "defaultVerification": [
+        "npm test"
+      ]
+    },
+    "security": {
+      "mode": "read-only",
+      "category": "audit",
+      "allowedPaths": [],
+      "defaultVerification": []
+    }
+  },
+  "impactRules": [
+    {
+      "agent": "security",
+      "requirement": "required",
+      "rule": "plugin-guard-code",
+      "match": [
+        "hooks/**",
+        "workflows/**",
+        "lib/**",
+        "schema/**",
+        ".claude-plugin/**",
+        "agents/**"
+      ]
+    }
+  ],
+  "specs": {
+    "dir": "docs/specs"
+  }
+}
