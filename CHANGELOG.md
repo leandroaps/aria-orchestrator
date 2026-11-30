@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-11-30
+
+First release: the plugin ran six real specs in a sandbox (plan 0001,
+phase P7; see `docs/validation/0001.md`), the last from approval to
+`ready_for_review` with no step taken by hand.
 
 ### Added
 
