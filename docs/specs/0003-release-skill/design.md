@@ -20,6 +20,9 @@
 - **`orchestrate`**: one line in its close-out (R2.5).
 - **Notices**: a row in `THIRD_PARTY_NOTICES.md`, at the commit already
   cited there (R2.6).
+- **Install**: the README's install section with the pinned marketplace
+  command and the update path (R3.1, R3.2); step 3 of the skill names it
+  among the files `prepare`'s pull request updates (R3.3).
 
 ## 2. Interfaces and data
 

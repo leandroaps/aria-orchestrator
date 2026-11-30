@@ -18,6 +18,7 @@ out whole. This spec adds the `release` skill, the Lead's protocol from
   release, with the owner deciding the version and clicking the approval.
 - A check after publishing that the tag, the version files, the CHANGELOG
   and the GitHub release agree.
+- One documented install path, pinned to a release.
 
 ## 3. Non-goals
 
@@ -45,6 +46,17 @@ out whole. This spec adds the `release` skill, the Lead's protocol from
 - **R2.4** The skill SHALL state the versioning rules: the bump matches what consumers can observe, a doubtful change counts as breaking, and a CHANGELOG entry is written with the change, not at release time.
 - **R2.5** The `orchestrate` skill's close-out SHALL remind the Lead that a change consumers can observe needs a CHANGELOG entry under `## Unreleased`.
 - **R2.6** `THIRD_PARTY_NOTICES.md` SHALL list the `release` skill with the two source files and what was adapted.
+
+### R3. As someone adopting ARIA, I want one documented way to install it, so that I get a released version and know how to update
+
+ARIA is distributed through its own marketplace, this repository. The
+Anthropic Directory accepts command hooks, workflow scripts and `bin/` only
+from Verified organizations, and ARIA's rules are enforced by exactly those
+(submission attempt of 2026-11-30, recorded in `docs/validation/0002.md`).
+
+- **R3.1** The README's install section SHALL give the marketplace command pinned to the latest release tag (`leandroaps/aria-orchestrator#v<version>`), the install command, and how to move to a newer release.
+- **R3.2** The install section SHALL state that ARIA is not in the Anthropic Directory and why, in one or two sentences.
+- **R3.3** The `release` skill SHALL include updating the tag in the install section as part of `aria release prepare`'s pull request.
 
 ## 5. Constraints and assumptions
 

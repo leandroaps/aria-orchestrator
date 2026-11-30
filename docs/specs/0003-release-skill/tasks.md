@@ -32,7 +32,7 @@
     - npm test
   ```
 
-- [ ] **T3** Write the `release` skill, the `orchestrate` reminder and the notice (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6
+- [ ] **T3** Write the `release` skill, the `orchestrate` reminder, the notice and the install section (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3
 
   ```yaml task-meta
   id: T3
