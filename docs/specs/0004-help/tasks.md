@@ -1,9 +1,9 @@
 # Tasks: help
 
 **Spec ID:** 0004
-**Status:** Draft
+**Status:** Implemented on `feat-0004-help` (PR #30, not merged); `/aria-orchestrator:help` not yet run in a session (the installed plugin is v0.1.0, without it)
 
-- [ ] **T1** Write the failing tests for R1.1 to R1.6 and R2 (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3
+- [x] **T1** Write the failing tests for R1.1 to R1.6 and R2 (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3
 
   `test/help-skill.test.mjs`: the skill exists with `disable-model-invocation:
   true` (R1.1, R1.6); every skill folder is named once, in exactly one
@@ -27,7 +27,7 @@
     - node --check test/help-skill.test.mjs
   ```
 
-- [ ] **T2** Add `help` to the model policy (`engine`) → R1.1
+- [x] **T2** Add `help` to the model policy (`engine`) → R1.1
 
   ```yaml task-meta
   id: T2
@@ -38,7 +38,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T3** Write the `help` skill, its README line and the CHANGELOG entry (`content`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6
+- [x] **T3** Write the `help` skill, its README line and the CHANGELOG entry (`content`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6
 
   ```yaml task-meta
   id: T3
@@ -54,6 +54,6 @@
 
 ## Done criteria
 
-- [ ] Every R#.# verified by `npm test`, with every earlier test still green.
-- [ ] `/aria-orchestrator:help` run once in a session, its output in the pull request.
-- [ ] `Status:` updated in the three files (by the Lead at close-out).
+- [x] Every R#.# verified by `npm test`, with every earlier test still green.
+- [ ] `/aria-orchestrator:help` run once in a session, its output in the pull request. Not done: the installed plugin is v0.1.0, which has no `help`; run it after installing from this branch.
+- [x] `Status:` updated in the three files (by the Lead at close-out).
