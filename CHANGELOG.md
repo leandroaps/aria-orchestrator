@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- ARIA runs on its own repository: `aria.config.json` with two project
+  agents in `.claude/agents/` (`engine` for `lib/`, `bin/`, `hooks/`,
+  `workflows/` and `schema/`; `content` for skills, agent definitions,
+  templates, locales and docs), the plugin's `test` and `security`, and
+  specs in `docs/specs/`. An impact rule requires `security` for any change
+  to the plugin's guard code (`hooks/`, `workflows/`, `lib/`, `schema/`,
+  `.claude-plugin/`, `agents/`).
+
 ## 0.1.0 — 2026-11-30
 
 First release: the plugin ran six real specs in a sandbox (plan 0001,
