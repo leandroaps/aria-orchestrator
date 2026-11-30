@@ -1,7 +1,7 @@
 # Requirements: help
 
 **Spec ID:** 0004
-**Status:** Implemented on `feat-0004-help` (PR #30, not merged); `/aria-orchestrator:help` not yet run in a session (the installed plugin is v0.1.0, without it)
+**Status:** Implemented (PR #30)
 
 ## 1. Summary
 

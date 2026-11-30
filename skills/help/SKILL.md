@@ -29,7 +29,7 @@ Print each group and its lines as written here.
 - `/aria-orchestrator:security` - review a change for security before it merges.
 - `/aria-orchestrator:pr-review` - review a pull request on five axes with a verdict.
 - `/aria-orchestrator:doubt-review` - ask a fresh reviewer to disprove one decision.
-- `/aria-orchestrator:presenter` - show a run's result and evidence to the owner.
+- `/aria-orchestrator:presenter` - check a spec's coherence and keep the project-state presentation current.
 - `/aria-orchestrator:reality-check` - compare what a spec claims with what the repository holds.
 
 ## Engineering

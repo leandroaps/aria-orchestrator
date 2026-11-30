@@ -1,7 +1,7 @@
 # Tasks: help
 
 **Spec ID:** 0004
-**Status:** Implemented on `feat-0004-help` (PR #30, not merged); `/aria-orchestrator:help` not yet run in a session (the installed plugin is v0.1.0, without it)
+**Status:** Implemented (PR #30)
 
 - [x] **T1** Write the failing tests for R1.1 to R1.6 and R2 (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3
 
@@ -55,5 +55,5 @@
 ## Done criteria
 
 - [x] Every R#.# verified by `npm test`, with every earlier test still green.
-- [ ] `/aria-orchestrator:help` run once in a session, its output in the pull request. Not done: the installed plugin is v0.1.0, which has no `help`; run it after installing from this branch.
+- [x] `/aria-orchestrator:help` run once in a session, its output in the pull request: `claude -p /aria-orchestrator:help --plugin-dir <this branch>` with only `Bash(aria --help)` allowed printed all three parts (PR #30). Without that permission it refused to write part 2 from memory, as R1.4 asks.
 - [x] `Status:` updated in the three files (by the Lead at close-out).
