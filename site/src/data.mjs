@@ -5,11 +5,6 @@ import { readFileSync } from "node:fs";
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
-// The plan's phases and their state, from docs/plan/status.json.
-export function loadStatus(path) {
-	return { phases: readJson(path).phases };
-}
-
 // Colours from assets/brand/brand-tokens.json, the brand's single source.
 export function loadTokens(path) {
 	const { color } = readJson(path);

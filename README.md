@@ -228,8 +228,8 @@ separate package with its own dependencies (React, Vite, Wrangler):
 cd site && npm install && npm test   # builds dist/ and tests it
 ```
 
-Phase status on the page comes from `docs/plan/status.json`; update it in
-the pull request that lands a phase.
+The page's install command is pinned to the latest GitHub release, read at
+build time; publishing a release rebuilds the site.
 
 ### Pull requests
 

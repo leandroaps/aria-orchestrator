@@ -1,35 +1,55 @@
 {
   "description": "ARIA simplifies the software development lifecycle through intelligent multi-agent orchestration.",
+  "how": {
+    "title": "How it works",
+    "steps": [
+      {
+        "name": "Spec",
+        "text": "You describe the change as numbered acceptance criteria and tasks, each owned by an agent."
+      },
+      {
+        "name": "Plan",
+        "text": "ARIA checks the spec against the code and builds the plan; security reviews it when sensitive code is touched."
+      },
+      {
+        "name": "Approval",
+        "text": "Nothing runs until you click to approve the plan. A typed \"yes\" approves nothing."
+      },
+      {
+        "name": "Build",
+        "text": "Each agent writes only its own paths. Hooks deny everything else."
+      },
+      {
+        "name": "Review",
+        "text": "Every task's checks rerun on the real change before it is accepted, and a final review closes the run."
+      }
+    ]
+  },
   "install": {
     "title": "Install",
+    "requirements": "Requires Claude Code, Node.js 24 and git. The GitHub CLI (gh) is used for pull requests.",
     "intro": "In Claude Code:",
-    "prealpha": "Pre-alpha: not usable yet. v0.1.0 is tagged after real validation.",
-    "latest": "Latest release: {tag}.",
+    "latest": "Pinned to the latest release, {tag}.",
+    "firstSteps": "First steps",
+    "steps": [
+      {
+        "command": "aria.config.json",
+        "text": "Copy templates/aria.config.json to your repository's root and set the paths each agent may write."
+      },
+      {
+        "command": "/aria-orchestrator:spec",
+        "text": "Write a spec: numbered acceptance criteria and tasks, each with an owner."
+      },
+      {
+        "command": "/aria-orchestrator:orchestrate <spec>",
+        "text": "Run it. Nothing is written until you approve the plan."
+      }
+    ],
     "config": "Configure a repository"
-  },
-  "status": {
-    "title": "Status",
-    "states": {
-      "done": "Done",
-      "in-progress": "In progress",
-      "next": "Next"
-    },
-    "phases": {
-      "P0": "Scaffold",
-      "P1": "Engine",
-      "P2": "Config",
-      "P3": "CLI",
-      "P4": "Hooks",
-      "P5": "Skills, agents, workflows",
-      "P6": "End-to-end test",
-      "P7": "Real validation",
-      "P8": "Bernardo migration (separate, later)"
-    },
-    "plan": "Read the plan"
   },
   "releases": {
     "title": "Releases",
-    "empty": "No release yet. See the status above.",
+    "empty": "No release yet.",
     "prerelease": "pre-release",
     "all": "All releases"
   },

@@ -1,4 +1,4 @@
-// Entry of the SSR build: render({ locale, status, releases, tokens }) returns
+// Entry of the SSR build: render({ locale, releases, tokens }) returns
 // the full HTML document for one language.
 
 import { renderToStaticMarkup } from "react-dom/server";
@@ -60,7 +60,7 @@ function Head({ current, t, tokens }) {
 	);
 }
 
-export function render({ locale, status, releases, tokens }) {
+export function render({ locale, releases, tokens }) {
 	const current = LOCALES.find((entry) => entry.code === locale);
 	if (!current) throw new Error(`unknown locale "${locale}"`);
 	const t = STRINGS[locale];
@@ -68,7 +68,7 @@ export function render({ locale, status, releases, tokens }) {
 		<html lang={locale}>
 			<Head current={current} t={t} tokens={tokens} />
 			<body>
-				<Page locale={locale} locales={LOCALES} t={t} status={status} releases={releases} />
+				<Page locale={locale} locales={LOCALES} t={t} releases={releases} />
 			</body>
 		</html>,
 	);

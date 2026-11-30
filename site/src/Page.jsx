@@ -2,8 +2,16 @@
 // reaches the browser.
 
 const REPO = "https://github.com/leandroaps/aria-orchestrator";
-const SYMBOLS = { done: "✓", "in-progress": "→", next: "○" };
-const COMMANDS = ["/plugin marketplace add leandroaps/aria-orchestrator", "/plugin install aria-orchestrator@aria"];
+const MARKETPLACE = "leandroaps/aria-orchestrator";
+
+// Pinned to the latest release when the build could read one, so an install
+// never follows unreleased work on main.
+export function installCommands(latest) {
+	return [
+		`/plugin marketplace add ${MARKETPLACE}${latest ? `#${latest.tag}` : ""}`,
+		"/plugin install aria-orchestrator@aria",
+	];
+}
 
 function formatDate(date, locale) {
 	return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
@@ -56,41 +64,43 @@ function Signature() {
 	);
 }
 
+function HowItWorks({ t }) {
+	return (
+		<section id="how" aria-labelledby="how-title">
+			<h2 id="how-title">{t.how.title}</h2>
+			<ol className="steps">
+				{t.how.steps.map(({ name, text }) => (
+					<li key={name}>
+						<span className="name">{name}</span>
+						<span className="text">{text}</span>
+					</li>
+				))}
+			</ol>
+		</section>
+	);
+}
+
 function Install({ releases, t }) {
 	const latest = releases[0];
 	return (
 		<section id="install" aria-labelledby="install-title">
 			<h2 id="install-title">{t.install.title}</h2>
+			<p className="note">{t.install.requirements}</p>
 			<p>{t.install.intro}</p>
 			<pre>
-				<code>{COMMANDS.join("\n")}</code>
+				<code>{installCommands(latest).join("\n")}</code>
 			</pre>
-			<p className="note">{latest ? t.install.latest.replace("{tag}", latest.tag) : t.install.prealpha}</p>
-			<p>
-				<a href={`${REPO}#configuration`}>{t.install.config}</a>
-			</p>
-		</section>
-	);
-}
-
-function Status({ status, t }) {
-	return (
-		<section id="status" aria-labelledby="status-title">
-			<h2 id="status-title">{t.status.title}</h2>
-			<ol className="phases">
-				{status.phases.map(({ id, state }) => (
-					<li key={id} data-state={state}>
-						<span className="symbol" aria-hidden="true">
-							{SYMBOLS[state]}
-						</span>
-						<span className="id">{id}</span>
-						<span className="title">{t.status.phases[id]}</span>
-						<span className="state">{t.status.states[state]}</span>
+			{latest ? <p className="note">{t.install.latest.replace("{tag}", latest.tag)}</p> : null}
+			<h3>{t.install.firstSteps}</h3>
+			<ol className="first-steps">
+				{t.install.steps.map(({ command, text }) => (
+					<li key={command}>
+						<code>{command}</code> <span>{text}</span>
 					</li>
 				))}
 			</ol>
 			<p>
-				<a href={`${REPO}/blob/main/docs/plan/0001-extraction.md`}>{t.status.plan}</a>
+				<a href={`${REPO}#configuration`}>{t.install.config}</a>
 			</p>
 		</section>
 	);
@@ -146,14 +156,14 @@ function Footer({ t }) {
 	);
 }
 
-export function Page({ locale, locales, t, status, releases }) {
+export function Page({ locale, locales, t, releases }) {
 	return (
 		<>
 			<Controls locale={locale} locales={locales} t={t} />
 			<main>
 				<Signature />
+				<HowItWorks t={t} />
 				<Install releases={releases} t={t} />
-				<Status status={status} t={t} />
 				<Releases releases={releases} locale={locale} t={t} />
 			</main>
 			<Footer t={t} />

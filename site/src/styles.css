@@ -112,18 +112,22 @@ pre {
   border-radius: 8px;
 }
 
-.phases, .releases { margin: 0 0 1rem; padding: 0; list-style: none; }
-.phases li, .releases li {
+h3 { margin: 1.5rem 0 0.75rem; font-size: 1rem; font-weight: 600; }
+.steps, .releases { margin: 0 0 1rem; padding: 0; list-style: none; }
+.steps li, .releases li {
   display: grid;
   gap: 0.75rem;
   align-items: baseline;
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--line);
 }
-.phases li { grid-template-columns: 1.5rem 2.5rem 1fr auto; }
-.phases .id { font-family: var(--mono); color: var(--soft); }
-.phases .state { color: var(--soft); font-size: 0.875rem; }
-.phases [data-state="in-progress"] .state, .phases [data-state="in-progress"] .symbol { color: var(--link); font-weight: 600; }
+.steps { counter-reset: step; }
+.steps li { grid-template-columns: 1.5rem 7rem 1fr; counter-increment: step; }
+.steps li::before { content: counter(step); font-family: var(--mono); color: var(--soft); }
+.steps .name { font-weight: 600; color: var(--accent); }
+.first-steps { margin: 0 0 1rem; padding-left: 1.5rem; }
+.first-steps li { margin: 0.5rem 0; }
+.first-steps code { display: block; font-family: var(--mono); font-size: 0.875rem; }
 .releases li { grid-template-columns: auto 1fr auto; }
 .releases .tag { font-family: var(--mono); }
 .releases .date, .releases .label { color: var(--soft); font-size: 0.875rem; }
@@ -140,8 +144,8 @@ footer {
 .author img { border-radius: 6px; flex: none; }
 
 @media (max-width: 30rem) {
-  .phases li { grid-template-columns: 1.25rem 2.25rem 1fr; }
-  .phases .state { grid-column: 3; }
+  .steps li { grid-template-columns: 1.25rem 1fr; gap: 0.25rem 0.75rem; }
+  .steps .text { grid-column: 2; }
   .author { flex-direction: column; gap: 0.5rem; }
 }
 
