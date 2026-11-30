@@ -127,6 +127,10 @@
     names the handoff file;
   - the tool guard denies a subagent a heredoc fed to an interpreter as
     opaque code, instead of reading its body as shell.
+- Sixth P7 run: one spec from approval to `ready_for_review` with no step
+  taken by hand; it confirmed the fifth run's fixes and closed P7.
+- `network.hosts` in `plugin.json`: `github.com` and `api.github.com`, which
+  `gh` reaches from the `pr-review` and `follow-run` skills.
 - Model and token control: `lib/model-policy.mjs` fixes the model and
   effort of every agent and skill the plugin ships (`presenter` moves to
   Haiku, `orchestrate` to medium effort, `reality-check` to low).

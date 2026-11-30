@@ -255,6 +255,9 @@ Each phase ends green on `npm test` in aria before the next starts.
   `workflow-authoring` reference confirms `agentType` (resolved from the
   Agent tool's registry), `model` and `effort` as `agent()` options, and
   `whenToUse` in `meta`.
+  Closed on 2026-11-30 by the sixth run: one spec from approval to
+  `ready_for_review` through `aria-plan`, `aria-execute` and `aria-review`,
+  with no step taken by hand.
 - **P8 — Bernardo migration (separate, later).** A high-impact spec in
   `bernardo-pet` (security twice, owner click) swaps its scripts for the
   plugin and keeps only config and stack agents. Not part of this plan.
