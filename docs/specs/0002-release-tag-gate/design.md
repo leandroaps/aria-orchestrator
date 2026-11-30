@@ -31,13 +31,21 @@
   allowance to `gh api -X GET` or no method with no `-f`/`-F`/`--input`
   (R3.4), and denies subagents the commands of R4.1.
 
+- **Disclosure.** The README's "Hooks" table becomes one row per
+  `hooks.json` entry (seven today, with `SubagentStop`), with columns for
+  event, matcher, script, what it can deny and what it writes:
+  `.git/aria/approval-events.jsonl` and the pre-check marks beside it,
+  `.aria/` run state, or nothing. `test/hooks-disclosure.test.mjs` keeps
+  the table and `hooks.json` in step (R5.1 to R5.4). This prepares the
+  submission to the Anthropic Directory after v0.2.
+
 ## 2. Interfaces and data
 
 - `locales/*.json`: `content`.
 - `lib/approval-template.mjs`, `lib/approval-registry.mjs`,
   `lib/push-gate.mjs`, `hooks/question-hook.mjs`, `hooks/push-gate.mjs`,
   `hooks/tool-guard.mjs`, `bin/aria.mjs`: `engine`.
-- `test/release-gate.test.mjs`: `test`.
+- `test/release-gate.test.mjs`, `test/hooks-disclosure.test.mjs`: `test`.
 
 ## 3. Migrations and rollout
 

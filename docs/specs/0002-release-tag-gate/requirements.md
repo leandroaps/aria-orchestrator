@@ -57,6 +57,16 @@ ARIA's release; it builds on `aria release` from spec 0001.
 
 - **R4.1** IF a subagent runs `aria release plan`, `gh release` (any subcommand but `view` and `list`), or any `git push`, THEN the tool guard SHALL deny it.
 
+### R5. As someone installing the plugin, I want every hook disclosed, so that nothing it runs or writes is a surprise
+
+The Anthropic Directory's security scan rejects behaviour a plugin does not
+disclose; this is also what an owner needs before trusting the guards.
+
+- **R5.1** The README's "Hooks" table SHALL have one row per entry of `hooks/hooks.json`, naming its event, its matcher and its script.
+- **R5.2** Each row SHALL state what the hook can deny and every path it writes, or that it writes nothing.
+- **R5.3** The "Hooks" section SHALL state that no hook makes a network request.
+- **R5.4** IF an entry of `hooks/hooks.json` has no row in the table, or a row names an event, matcher or script that `hooks/hooks.json` does not, THEN `npm test` SHALL fail naming it.
+
 ## 5. Constraints and assumptions
 
 - The release approval reuses the approval registry
