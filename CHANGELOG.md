@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Removed
+
+- `network` in `plugin.json`: Claude Code does not read it, and the
+  Anthropic Directory refuses it as an unknown field.
+
 ### Added
 
 - ARIA runs on its own repository: `aria.config.json` with two project
