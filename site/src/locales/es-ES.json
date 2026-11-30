@@ -1,35 +1,55 @@
 {
   "description": "ARIA simplifica el ciclo de vida del desarrollo de software con orquestación inteligente de múltiples agentes.",
+  "how": {
+    "title": "Cómo funciona",
+    "steps": [
+      {
+        "name": "Spec",
+        "text": "Describes el cambio con criterios de aceptación numerados y tareas, cada una a cargo de un agente."
+      },
+      {
+        "name": "Plan",
+        "text": "ARIA contrasta la spec con el código y arma el plan; seguridad lo revisa cuando se toca código sensible."
+      },
+      {
+        "name": "Aprobación",
+        "text": "Nada se ejecuta hasta que haces clic para aprobar el plan. Un \"sí\" escrito no aprueba nada."
+      },
+      {
+        "name": "Ejecución",
+        "text": "Cada agente escribe solo en sus propias rutas. Los hooks deniegan todo lo demás."
+      },
+      {
+        "name": "Revisión",
+        "text": "Las comprobaciones de cada tarea se repiten sobre el cambio real antes de aceptarla, y una revisión final cierra la ejecución."
+      }
+    ]
+  },
   "install": {
     "title": "Instalación",
+    "requirements": "Requiere Claude Code, Node.js 24 y git. GitHub CLI (gh) se usa para las pull requests.",
     "intro": "En Claude Code:",
-    "prealpha": "Prealfa: aún no se puede usar. La v0.1.0 se publica tras la validación real.",
-    "latest": "Última versión: {tag}.",
+    "latest": "Fijado en la versión más reciente, {tag}.",
+    "firstSteps": "Primeros pasos",
+    "steps": [
+      {
+        "command": "aria.config.json",
+        "text": "Copia templates/aria.config.json en la raíz de tu repositorio y define las rutas que cada agente puede escribir."
+      },
+      {
+        "command": "/aria-orchestrator:spec",
+        "text": "Escribe una spec: criterios de aceptación numerados y tareas, cada una con un responsable."
+      },
+      {
+        "command": "/aria-orchestrator:orchestrate <spec>",
+        "text": "Ejecútala. No se escribe nada hasta que apruebes el plan."
+      }
+    ],
     "config": "Configurar un repositorio"
-  },
-  "status": {
-    "title": "Estado",
-    "states": {
-      "done": "Completada",
-      "in-progress": "En curso",
-      "next": "Siguiente"
-    },
-    "phases": {
-      "P0": "Estructura inicial",
-      "P1": "Motor",
-      "P2": "Configuración",
-      "P3": "CLI",
-      "P4": "Hooks",
-      "P5": "Skills, agentes, flujos de trabajo",
-      "P6": "Prueba de extremo a extremo",
-      "P7": "Validación real",
-      "P8": "Migración de Bernardo (aparte, más adelante)"
-    },
-    "plan": "Leer el plan"
   },
   "releases": {
     "title": "Versiones",
-    "empty": "Aún no hay versiones. Consulta el estado más arriba.",
+    "empty": "Aún no hay versiones.",
     "prerelease": "preliminar",
     "all": "Todas las versiones"
   },
