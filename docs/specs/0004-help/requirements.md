@@ -1,11 +1,11 @@
 # Requirements: help
 
 **Spec ID:** 0004
-**Status:** Draft
+**Status:** Implemented (PR #30)
 
 ## 1. Summary
 
-ARIA has 13 skills, each a slash command (`/aria-orchestrator:<skill>`), and
+ARIA ships its skills as slash commands (`/aria-orchestrator:<skill>`), and
 about 25 `aria` commands. Today they are listed only in the README and in
 `aria --help`; nothing inside Claude Code tells a user what they can call.
 This spec adds `/aria-orchestrator:help`, which lists both, and a test that

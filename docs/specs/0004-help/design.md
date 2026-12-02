@@ -1,7 +1,7 @@
 # Design: help
 
 **Spec ID:** 0004
-**Status:** Draft
+**Status:** Implemented (PR #30)
 
 ## 1. Approach
 

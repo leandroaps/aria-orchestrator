@@ -157,6 +157,7 @@ controller.
 | Skill | `debugging`, `deprecation` | Root-cause debugging; removing code without breaking its users |
 | Skill | `test`, `security`, `presenter` | The method of each reviewing or testing role |
 | Skill | `follow-run` | One `/loop` tick over the selected run |
+| Skill | `help` | `/aria-orchestrator:help` lists every slash command and every `aria` command |
 | Agent | `controller` | Runs the one `aria` command a workflow step gives it |
 | Agent | `security`, `test`, `pr`, `presenter` | The core roles; the project's own agents (`backend`, `frontend`…) live in its `.claude/agents/` |
 | Workflow | `aria-plan`, `aria-execute`, `aria-review` | Plan and impact, dispatch and accept, closing gates and the final security review |
