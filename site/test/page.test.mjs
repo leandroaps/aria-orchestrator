@@ -54,7 +54,7 @@ test("with a release, the marketplace command is pinned to its tag", () => {
 test("install lists the requirements and the first steps, in order", () => {
 	const install = section(page({ releases: [RELEASE] }), "install");
 	assert.ok(install.includes("Requires Claude Code, Node.js 24 and git."));
-	const steps = ["aria.config.json", "/aria-orchestrator:spec", "/aria-orchestrator:orchestrate &lt;spec&gt;"].map((text) =>
+	const steps = ["/aria-orchestrator:setup", "/aria-orchestrator:spec", "/aria-orchestrator:orchestrate &lt;spec&gt;", "/aria-orchestrator:help"].map((text) =>
 		install.indexOf(`<code>${text}</code>`),
 	);
 	assert.ok(steps.every((index) => index > install.indexOf("<pre>")), "after the commands");
