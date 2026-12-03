@@ -63,7 +63,14 @@ external resources a local lock cannot protect, and claims its agents and
 skills must not make (`contracts.forbidden`). Runtime state goes in
 `.aria/`, which should be git-ignored.
 
-Start from [`templates/aria.config.json`](templates/aria.config.json). Its
+Run `/aria-orchestrator:setup` to have the config proposed from your
+repository and written once you approve it. It runs `aria init`, which you
+can also call yourself: `aria init --dry-run` shows what it would write,
+`aria init --from <file>` starts from your own config, and it never
+overwrites an existing `aria.config.json`.
+
+To edit by hand, use [`templates/aria.config.json`](templates/aria.config.json)
+as the reference. Its
 `$schema` line gives editors completion and inline errors from
 [`schema/aria.config.schema.json`](schema/aria.config.schema.json). Check it
 with:
@@ -84,6 +91,7 @@ checks below are read-only.
 
 | Command | Checks |
 |---|---|
+| `init [--dry-run] [--from <file>]` | Proposes and writes `aria.config.json`, the `.aria/` ignore line and agent files; `--dry-run` writes nothing |
 | `validate config` | `aria.config.json` |
 | `validate spec [<spec>]` | Spec IDs and status agree; every task cites requirements that exist; every requirement is covered |
 | `validate graph <spec>` | Owners, dependencies, cycles, territories, and parallel tasks that write the same paths |
