@@ -23,6 +23,12 @@ where specs live (`specs.dir`, default `specs`) and the conversation
 language (`locale`). Run state lives in `.aria/`; approvals and locks live in
 the git common dir, so every worktree sees them.
 
+## No config? Offer setup first
+
+If `aria.config.json` is missing, before any other step tell the owner so and
+ask with `AskUserQuestion` whether to run `/aria-orchestrator:setup` now.
+Do not guess a config and do not continue without one.
+
 ## No spec named? Ask, don't pick
 
 If the request names no spec, list the specs under `specs.dir` whose

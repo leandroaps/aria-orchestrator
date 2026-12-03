@@ -19,6 +19,7 @@ Print each group and its lines as written here.
 
 ## Start
 
+- `/aria-orchestrator:setup` - propose and write `aria.config.json` for this repository, after you approve it.
 - `/aria-orchestrator:orchestrate` - run an approved spec from reality check to close-out.
 - `/aria-orchestrator:interview` - confirm the intent, one question at a time, before a spec exists.
 - `/aria-orchestrator:spec` - write or close a spec: EARS criteria and `tasks.md`.
@@ -52,6 +53,6 @@ not write from memory: the command is the reference.
 
 Print these three steps last:
 
-1. Copy `templates/aria.config.json` to `aria.config.json` in your project and edit it.
+1. Set up your project with `/aria-orchestrator:setup`.
 2. Write a spec with `/aria-orchestrator:spec`.
 3. Run it with `/aria-orchestrator:orchestrate <spec>`.

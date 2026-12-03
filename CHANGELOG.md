@@ -9,6 +9,12 @@
 
 ### Added
 
+- `/aria-orchestrator:setup` and `aria init [--dry-run] [--from <file>]`
+  propose `aria.config.json` from the repository and write it, the `.aria/`
+  ignore line and the agent files only after the owner approves. It never
+  overwrites an existing config. `/aria-orchestrator:orchestrate` offers it
+  when the config is missing, and `help` lists it as the first step
+  (spec 0005).
 - `/aria-orchestrator:help` lists every slash command, grouped, runs
   `aria --help` for the `aria` commands and ends with the three first steps.
   A test fails when a skill is missing from it (spec 0004).

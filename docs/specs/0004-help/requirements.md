@@ -45,6 +45,12 @@ keeps it in step with the skills the plugin ships.
 - A skill runs on the session's model; its effort is set in
   `lib/model-policy.mjs` (`low`: it prints a list and runs one command).
 
+## Divergence
+
+Spec 0005 R4.2 replaces R1.3 and R1.5: the Start group also holds `setup`, and
+step 1 of the first steps is `/aria-orchestrator:setup` instead of copying
+`templates/aria.config.json`. R1.3 and R1.5 above are kept as written.
+
 ## 6. Open questions
 
 - None.

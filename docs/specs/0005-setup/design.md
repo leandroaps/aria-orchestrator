@@ -1,7 +1,7 @@
 # Design: setup
 
 **Spec ID:** 0005
-**Status:** Draft
+**Status:** Implemented (PR #35); the manual session check of R3.2 to R3.7 is pending; security F1 to F5 (Low/Info) are left for a follow-up
 
 ## 1. Approach
 
@@ -17,8 +17,24 @@
     `aria validate config`, R1.9). `files` is the list of R1.2: the
     config (`create`), `.gitignore` (`create`, `append` or `keep`) and each
     agent file of R2.3/R2.4.
+  - `planInit` also adds to `problems` every agent name outside
+    `^[a-z][a-z0-9-]*$`, the pattern `RESOURCE_PREFIX_PATTERN` already uses
+    (R2.10). It also adds every target path that is a symbolic link, has a
+    symbolic link among its parent directories under the root, or resolves
+    outside the root, checked with `lstat` and `realpath` (R2.11).
+    `normalizeConfig` is not changed for this: the name rule belongs to
+    `init`, because the name becomes a path only here.
   - `writeInit(root, plan)` writes the plan's files and only runs when
-    `problems` is empty (R2.9).
+    `problems` is empty (R2.9). New files are created with the `wx` flag
+    (O_EXCL), so a file or link that appeared after the checks fails the
+    write (R2.12). `.gitignore` is appended only after the same checks,
+    opened with `O_APPEND | O_NOFOLLOW`.
+  - `planInit` also refuses control characters in `allowedPaths` and
+    `defaultVerification` (R2.13). The agent body renders each path as
+    one inline-code list item.
+  - Values put into the agent file come only from the validated name
+    (R2.10), the checked paths (R2.13) and fixed text. No input can add a
+    frontmatter key or a line of prose.
   - The agent file comes from a template string in `lib/init.mjs`:
     frontmatter `name`, `description` ("Implements … from an approved spec
     task. Use only for tasks the run controller dispatched to <name>."),
@@ -40,7 +56,9 @@
   and paths in the option descriptions, so the owner can decide from the
   dialog alone. The adjusted config goes to a file under the OS temp
   directory (`mktemp`), never inside the repository, so it is never
-  committed by mistake. The skill can be invoked by the model, so that
+  committed by mistake. Its frontmatter has no `allowed-tools` (R3.8), so
+  the skill itself never pre-approves a writing `aria init`. The click is a
+  prompt-level control, not a code gate (see section 4). The skill can be invoked by the model, so that
   `orchestrate` can hand over to it (R4.1). Writing still waits for the
   owner's click.
 - **`skills/orchestrate/SKILL.md`**: a short section before "No spec
@@ -99,6 +117,26 @@ lands.
   and `allowed_paths` per task narrow them in every run.
 - **Risk: `aria init` writes governance files**. This is mitigated by
   never-overwrite and by the click. It runs locally and is not a hook.
+- **Risk: the config given with `--from` (written by the model on Adjust)
+  or a cloned repository steers a write outside the repository**. The
+  pre-plan security review found this (M1: an agent name such as
+  `../../../.claude/agents/code`, or one containing a newline; M2:
+  `.claude/agents` or `aria.config.json` as a symbolic link). It is closed by
+  R2.10 to R2.12.
+- **Accepted (security S0005-P3)**: the "write nothing before the click"
+  goal is enforced by the skill's prompt. A user who already allowed
+  `aria` commands in their settings sees no permission prompt, and nothing
+  ties the adjusted file to the dry-run the owner saw. The impact is
+  bounded: the write is local, validated and never overwrites (R2.5,
+  R2.7). A digest check (`--expect <digest>`) is left for a later spec.
+- **Accepted (security S0005-P2)**: O_EXCL and O_NOFOLLOW protect only the
+  last path component. A local process that swaps `.claude/agents` for a
+  symbolic link between the checks and the write can still redirect it.
+  That needs concurrent write access to the repository, so it is out of
+  scope.
+- **Accepted**: `normalizeConfig` does not check that `allowedPaths` stay
+  inside the repository (security I1). The owner sees the paths before the
+  click; a later spec may add the check.
 
 ## 5. Verification
 
