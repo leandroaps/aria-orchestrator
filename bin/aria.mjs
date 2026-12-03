@@ -13,6 +13,7 @@ import { RUN_ID_PATTERN, scrubGitLocationEnv } from "../lib/approval-registry.mj
 import { CONFIG_FILE, ConfigError, loadConfig, normalizeConfig } from "../lib/config.mjs";
 import { buildExecutionGraph, listSpecDirs, resolveSpec } from "../lib/execution-graph.mjs";
 import { ScopeError, changedScope, classifyImpact } from "../lib/impact.mjs";
+import { inferConfig, planInit, writeInit } from "../lib/init.mjs";
 import {
 	TASK_ID_PATTERN,
 	acceptCommand,
@@ -67,6 +68,10 @@ Commands:
   classify --base <ref> --head <ref>    Reviews a change requires
            [--files <list.json>]        ...from a JSON list of files instead
            [--manual <reviewers.json>]  ...plus {"required": [...]} from the spec
+
+Setup:
+  init [--dry-run] [--from <file>]      Propose and write aria.config.json, the
+                                        .aria/ ignore line and agent files
 
 Gate:
   gate                                  The checks a push must pass: config,
@@ -561,6 +566,60 @@ function gateCommand(ctx) {
 	return result.allow ? 0 : 1;
 }
 
+// --- Init --------------------------------------------------------------------------
+
+function refuseInit(ctx, problems) {
+	if (ctx.json) ctx.out.stdout(JSON.stringify({ ok: false, problems }));
+	else {
+		ctx.out.stderr(`aria init: nothing was written:\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
+	}
+	return 1;
+}
+
+function init(ctx) {
+	let top;
+	try {
+		top = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+			cwd: ctx.root,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+	} catch {
+		return refuseInit(ctx, [`${ctx.root} is not inside a git repository`]);
+	}
+	let config;
+	let warnings = [];
+	if (ctx.options.from !== undefined) {
+		let raw;
+		try {
+			raw = readFileSync(resolve(ctx.cwd, ctx.options.from), "utf8");
+		} catch (error) {
+			return refuseInit(ctx, [`cannot read --from file "${ctx.options.from}": ${error.code ?? error.message}`]);
+		}
+		try {
+			config = JSON.parse(raw);
+		} catch (error) {
+			return refuseInit(ctx, [`--from file "${ctx.options.from}" is not valid JSON: ${error.message}`]);
+		}
+	} else {
+		({ config, warnings } = inferConfig(top));
+	}
+	const plan = planInit(top, config, warnings);
+	if (plan.problems.length > 0) return refuseInit(ctx, plan.problems);
+	const files = plan.files.map(({ path, action }) => ({ path, action }));
+	if (!ctx.options["dry-run"]) writeInit(top, plan);
+	if (ctx.json) {
+		ctx.out.stdout(JSON.stringify({ ok: true, config, files, warnings }));
+		return 0;
+	}
+	const written = !ctx.options["dry-run"];
+	if (!written) ctx.out.stdout(`Proposed ${CONFIG_FILE}:\n${JSON.stringify(config, null, 2)}`);
+	ctx.out.stdout(written ? "Wrote:" : "Would write:");
+	for (const file of files) ctx.out.stdout(`  ${file.action.padEnd(6)} ${file.path}`);
+	for (const warning of warnings) ctx.out.stdout(`  warn  ${warning}`);
+	return 0;
+}
+
 // --- Status ------------------------------------------------------------------------
 
 function status(ctx, [given]) {
@@ -593,6 +652,7 @@ const COMMANDS = {
 	scope: { run: scope, args: [], options: ["base", "head"], requires: ["base", "head"] },
 	classify: { run: classify, args: [], options: ["base", "head", "files", "manual"] },
 	gate: { run: gateCommand, args: [] },
+	init: { run: init, args: [], options: ["dry-run", "from"] },
 	status: { run: status, args: ["run-id?"], options: ["verbose", "debug"] },
 	"run create": { run: runCreate, args: ["spec"] },
 	"run plan": { run: runPlan, args: ["run-id"] },
@@ -633,6 +693,8 @@ const OPTIONS = {
 	debug: { type: "boolean" },
 	pr: { type: "string" },
 	checks: { type: "string" },
+	from: { type: "string" },
+	"dry-run": { type: "boolean" },
 };
 
 // Identifiers that become paths or lock names are checked before any use.
