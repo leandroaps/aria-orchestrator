@@ -33,8 +33,8 @@
     "firstSteps": "Primeros pasos",
     "steps": [
       {
-        "command": "aria.config.json",
-        "text": "Copia templates/aria.config.json en la raíz de tu repositorio y define las rutas que cada agente puede escribir."
+        "command": "/aria-orchestrator:setup",
+        "text": "Configura el repositorio: ARIA propone los agentes y las rutas que cada uno puede escribir, y escribe aria.config.json solo después de que lo confirmes."
       },
       {
         "command": "/aria-orchestrator:spec",
@@ -43,6 +43,10 @@
       {
         "command": "/aria-orchestrator:orchestrate <spec>",
         "text": "Ejecútala. No se escribe nada hasta que apruebes el plan."
+      },
+      {
+        "command": "/aria-orchestrator:help",
+        "text": "¿Perdido? Lista todos los comandos y el CLI aria."
       }
     ],
     "config": "Configurar un repositorio"
