@@ -72,7 +72,7 @@
 
   ```yaml task-meta
   id: T3
-  depends_on: []
+  depends_on: [T1]
   allowed_paths:
     - test/setup-skill.test.mjs
     - test/help-skill.test.mjs
@@ -99,6 +99,11 @@
   ```
 
 ## Lead checks before accepting
+
+- T3 depends on T1 (run 20261203T012650Z-bca80d, cancelled): T1 and T3 have
+  the same owner, and while T1 waited for a retry the controller started
+  T3. T3's files then entered T1's delta and blocked the run. The
+  dependency keeps the two from interleaving until the controller is fixed.
 
 - T1 (security L1, pre-plan review of run 20261203T010920Z-fde23c): every
   refusal test asserts a byte-for-byte unchanged tree, and the R2.10 and
