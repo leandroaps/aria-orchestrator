@@ -1,7 +1,7 @@
 # Requirements: setup
 
 **Spec ID:** 0005
-**Status:** Draft
+**Status:** Implemented (PR #35); the manual session check of R3.2 to R3.7 is pending; security F1 to F5 (Low/Info) are left for a follow-up
 
 ## 1. Summary
 
