@@ -61,7 +61,10 @@ this for a later spec (its non-goals).
 - **R2.6** WHEN `aria init --from <file>` runs, the system SHALL use that file's config in place of the inferred one, with R2.1 to R2.5 applying unchanged.
 - **R2.7** IF the config given with `--from` fails the validation of R1.9, THEN `aria init` SHALL exit 1 listing every problem, and SHALL write nothing.
 - **R2.8** IF the working directory is not inside a git repository, THEN `aria init` SHALL exit 1 and SHALL write nothing.
-- **R2.9** The system SHALL make every check of R2.5, R2.7 and R2.8 before it writes the first file.
+- **R2.9** The system SHALL make every check of R2.5, R2.7, R2.8, R2.10 and R2.11 before it writes the first file.
+- **R2.10** IF an agent name in the config does not match `^[a-z][a-z0-9-]*$`, THEN `aria init` SHALL exit 1 naming the agent, and SHALL write nothing.
+- **R2.11** IF a file to be written, or any of its parent directories under the git top level, is a symbolic link, or resolves outside the git top level, THEN `aria init` SHALL exit 1 naming the path, and SHALL write nothing.
+- **R2.12** The system SHALL create each new file so that the write fails if the file appeared after the checks of R2.9.
 
 ### R3. As a user, I want a slash command that sets ARIA up with my confirmation, so that nothing is written without my click
 
@@ -72,6 +75,7 @@ this for a later spec (its non-goals).
 - **R3.5** WHEN the owner picks Write, the skill SHALL run `aria init`, with `--from <file>` when the config was adjusted, then run `aria validate config` and show its result.
 - **R3.6** WHEN the owner picks Cancel, the skill SHALL write nothing.
 - **R3.7** IF `aria init` reports that `aria.config.json` already exists, THEN the skill SHALL say so and stop, without offering to overwrite it.
+- **R3.8** The skill's frontmatter SHALL NOT pre-approve a command that runs `aria init` without `--dry-run`, so that the write keeps Claude Code's permission prompt.
 
 ### R4. As a user, I want every entry point to send me to setup, so that I never have to find the manual step
 

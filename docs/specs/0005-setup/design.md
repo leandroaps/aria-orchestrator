@@ -17,8 +17,19 @@
     `aria validate config`, R1.9). `files` is the list of R1.2: the
     config (`create`), `.gitignore` (`create`, `append` or `keep`) and each
     agent file of R2.3/R2.4.
+  - `planInit` also adds to `problems` every agent name outside
+    `^[a-z][a-z0-9-]*$`, the pattern `RESOURCE_PREFIX_PATTERN` already uses
+    (R2.10). It also adds every target path that is a symbolic link, has a
+    symbolic link among its parent directories under the root, or resolves
+    outside the root, checked with `lstat` and `realpath` (R2.11).
+    `normalizeConfig` is not changed for this: the name rule belongs to
+    `init`, because the name becomes a path only here.
   - `writeInit(root, plan)` writes the plan's files and only runs when
-    `problems` is empty (R2.9).
+    `problems` is empty (R2.9). New files are created with the `wx` flag
+    (O_EXCL), so a file or link that appeared after the checks fails the
+    write (R2.12). `.gitignore` is appended only after the same checks.
+  - Values put into the agent's frontmatter come only from the validated
+    name (R2.10) and fixed text, so no input can add a key.
   - The agent file comes from a template string in `lib/init.mjs`:
     frontmatter `name`, `description` ("Implements … from an approved spec
     task. Use only for tasks the run controller dispatched to <name>."),
@@ -40,7 +51,9 @@
   and paths in the option descriptions, so the owner can decide from the
   dialog alone. The adjusted config goes to a file under the OS temp
   directory (`mktemp`), never inside the repository, so it is never
-  committed by mistake. The skill can be invoked by the model, so that
+  committed by mistake. Its frontmatter has no `allowed-tools`, so a
+  writing `aria init` always goes through Claude Code's permission prompt
+  (R3.8). The skill can be invoked by the model, so that
   `orchestrate` can hand over to it (R4.1). Writing still waits for the
   owner's click.
 - **`skills/orchestrate/SKILL.md`**: a short section before "No spec
@@ -99,6 +112,15 @@ lands.
   and `allowed_paths` per task narrow them in every run.
 - **Risk: `aria init` writes governance files**. This is mitigated by
   never-overwrite and by the click. It runs locally and is not a hook.
+- **Risk: the config given with `--from` (written by the model on Adjust)
+  or a cloned repository steers a write outside the repository**. The
+  pre-plan security review found this (M1: an agent name such as
+  `../../../.claude/agents/code`, or one containing a newline; M2:
+  `.claude/agents` or `aria.config.json` as a symbolic link). It is closed by
+  R2.10 to R2.12.
+- **Accepted**: `normalizeConfig` does not check that `allowedPaths` stay
+  inside the repository (security I1). The owner sees the paths before the
+  click; a later spec may add the check.
 
 ## 5. Verification
 
