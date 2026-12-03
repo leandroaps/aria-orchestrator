@@ -27,9 +27,14 @@
   - `writeInit(root, plan)` writes the plan's files and only runs when
     `problems` is empty (R2.9). New files are created with the `wx` flag
     (O_EXCL), so a file or link that appeared after the checks fails the
-    write (R2.12). `.gitignore` is appended only after the same checks.
-  - Values put into the agent's frontmatter come only from the validated
-    name (R2.10) and fixed text, so no input can add a key.
+    write (R2.12). `.gitignore` is appended only after the same checks,
+    opened with `O_APPEND | O_NOFOLLOW`.
+  - `planInit` also refuses control characters in `allowedPaths` and
+    `defaultVerification` (R2.13). The agent body renders each path as
+    one inline-code list item.
+  - Values put into the agent file come only from the validated name
+    (R2.10), the checked paths (R2.13) and fixed text. No input can add a
+    frontmatter key or a line of prose.
   - The agent file comes from a template string in `lib/init.mjs`:
     frontmatter `name`, `description` ("Implements … from an approved spec
     task. Use only for tasks the run controller dispatched to <name>."),
@@ -51,9 +56,9 @@
   and paths in the option descriptions, so the owner can decide from the
   dialog alone. The adjusted config goes to a file under the OS temp
   directory (`mktemp`), never inside the repository, so it is never
-  committed by mistake. Its frontmatter has no `allowed-tools`, so a
-  writing `aria init` always goes through Claude Code's permission prompt
-  (R3.8). The skill can be invoked by the model, so that
+  committed by mistake. Its frontmatter has no `allowed-tools` (R3.8), so
+  the skill itself never pre-approves a writing `aria init`. The click is a
+  prompt-level control, not a code gate (see section 4). The skill can be invoked by the model, so that
   `orchestrate` can hand over to it (R4.1). Writing still waits for the
   owner's click.
 - **`skills/orchestrate/SKILL.md`**: a short section before "No spec
@@ -118,6 +123,17 @@ lands.
   `../../../.claude/agents/code`, or one containing a newline; M2:
   `.claude/agents` or `aria.config.json` as a symbolic link). It is closed by
   R2.10 to R2.12.
+- **Accepted (security S0005-P3)**: the "write nothing before the click"
+  goal is enforced by the skill's prompt. A user who already allowed
+  `aria` commands in their settings sees no permission prompt, and nothing
+  ties the adjusted file to the dry-run the owner saw. The impact is
+  bounded: the write is local, validated and never overwrites (R2.5,
+  R2.7). A digest check (`--expect <digest>`) is left for a later spec.
+- **Accepted (security S0005-P2)**: O_EXCL and O_NOFOLLOW protect only the
+  last path component. A local process that swaps `.claude/agents` for a
+  symbolic link between the checks and the write can still redirect it.
+  That needs concurrent write access to the repository, so it is out of
+  scope.
 - **Accepted**: `normalizeConfig` does not check that `allowedPaths` stay
   inside the repository (security I1). The owner sees the paths before the
   click; a later spec may add the check.

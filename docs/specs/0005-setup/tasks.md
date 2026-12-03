@@ -3,7 +3,7 @@
 **Spec ID:** 0005
 **Status:** Draft
 
-- [ ] **T1** Write the failing tests for `aria init` (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R4.3
+- [ ] **T1** Write the failing tests for `aria init` (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R4.3
 
   `test/init-cli.test.mjs` builds fixture repositories in a temp directory
   (`git init`, then files) and calls `main` from `bin/aria.mjs`
@@ -20,7 +20,8 @@
   links, each refused with nothing written inside or outside the
   repository (R2.11). It also checks that `writeInit` fails, and does not
   overwrite, when a target file appears between `planInit` and the write
-  (R2.12). Finally, it checks that the missing-config error of
+  (R2.12). It checks that a path or verification entry containing a newline
+  is refused with nothing written (R2.13). Finally, it checks that the missing-config error of
   `validate config` names `/aria-orchestrator:setup` and `aria init`
   (R4.3). Record the red run of `npm test` in the handoff.
 
@@ -34,7 +35,7 @@
     - node --check test/init-cli.test.mjs
   ```
 
-- [ ] **T2** Implement `lib/init.mjs`, the `init` command, the missing-config hint and the `setup` model policy (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R4.3
+- [ ] **T2** Implement `lib/init.mjs`, the `init` command, the missing-config hint and the `setup` model policy (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R4.3
 
   The change to `lib/config.mjs` is only the missing-file hint (R4.3). The
   verification runs the suites of every file this task may edit, so a
@@ -49,7 +50,7 @@
     - lib/model-policy.mjs
     - bin/aria.mjs
   verification:
-    - node --test test/init-cli.test.mjs test/config.test.mjs test/config-schema.test.mjs test/cli.test.mjs test/run-cli.test.mjs test/approval-flow.test.mjs test/tool-guard.test.mjs test/validate.test.mjs test/contracts.test.mjs test/status-cli.test.mjs
+    - node --test test/init-cli.test.mjs test/config.test.mjs test/config-schema.test.mjs test/cli.test.mjs test/run-cli.test.mjs test/approval-flow.test.mjs test/tool-guard.test.mjs test/validate.test.mjs test/contracts.test.mjs test/status-cli.test.mjs test/impact.test.mjs test/spec-graph.test.mjs test/run-state.test.mjs test/e2e.test.mjs
   ```
 
 - [ ] **T3** Write the failing tests for the skills and the README (`test`) → R3.1, R3.2, R3.3, R3.4, R3.5, R3.6, R3.7, R3.8, R4.1, R4.2, R4.4
@@ -115,6 +116,6 @@
 
 - [ ] Every R#.# verified by `npm test`, with every earlier test still green.
 - [ ] The manual session above recorded in the pull request.
-- [ ] `security` reviewed the change (`lib/**` and `.claude/agents/**` handling).
+- [ ] `security` reviewed the change: the `lib/**` and `.claude/agents/**` handling, `skills/setup/SKILL.md` and `skills/orchestrate/SKILL.md` (consent), and the full diffs of `bin/aria.mjs` and `lib/config.mjs`, which must hold only the `init` command and the hint (S0005-P5).
 - [ ] `Status:` updated in the three files (by the Lead at close-out).
 - [ ] The draft pull request marked ready for review.
