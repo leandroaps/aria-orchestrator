@@ -1,0 +1,109 @@
+# Design: setup
+
+**Spec ID:** 0005
+**Status:** Draft
+
+## 1. Approach
+
+- **`lib/init.mjs`** (new) exports two pure functions plus one writer:
+  - `inferConfig(root)` reads only the root directory listing,
+    `package.json`, the lockfiles, `Makefile`, `Cargo.toml` and `go.mod`.
+    It returns `{ config, warnings }` (R1.3 to R1.8). The lists of directories
+    and the detection order live in this one file as constants, so a test
+    can name them.
+  - `planInit(root, config)` returns `{ problems, files }` without touching
+    the disk. `problems` holds R2.5 and R2.7, the latter from
+    `normalizeConfig` in `lib/config.mjs` (the same validation as
+    `aria validate config`, R1.9). `files` is the list of R1.2: the
+    config (`create`), `.gitignore` (`create`, `append` or `keep`) and each
+    agent file of R2.3/R2.4.
+  - `writeInit(root, plan)` writes the plan's files and only runs when
+    `problems` is empty (R2.9).
+  - The agent file comes from a template string in `lib/init.mjs`:
+    frontmatter `name`, `description` ("Implements … from an approved spec
+    task. Use only for tasks the run controller dispatched to <name>."),
+    `model: sonnet`, `effort: medium`,
+    `tools: Read, Write, Edit, Bash, Grep, Glob`, and a body that names the
+    territory (`allowedPaths`) and the handoff duty. It follows
+    `.claude/agents/engine.md`.
+  - `.gitignore`: a line counts as ignoring `.aria/` if, trimmed, it is
+    `.aria`, `.aria/`, `/.aria` or `/.aria/`.
+- **`bin/aria.mjs`**: the `init` command with `--dry-run`, `--from <file>`
+  and the global `--json`. The root is the git top level. The command calls
+  `git rev-parse --show-toplevel` itself and fails on R2.8, because
+  `gitTopLevel` falls back to the working directory. Exit codes follow the
+  CLI: 0 done, 1 refused, 2 usage. Human output lists each file with its
+  action, then the next step, `/aria-orchestrator:spec`.
+- **`lib/config.mjs`**: the `ENOENT` hint of `loadConfig` becomes
+  "; run /aria-orchestrator:setup, or aria init" (R4.3).
+- **`skills/setup/SKILL.md`**: the R3 flow. The question names the agents
+  and paths in the option descriptions, so the owner can decide from the
+  dialog alone. The adjusted config goes to a file under the OS temp
+  directory (`mktemp`), never inside the repository, so it is never
+  committed by mistake. The skill can be invoked by the model, so that
+  `orchestrate` can hand over to it (R4.1). Writing still waits for the
+  owner's click.
+- **`skills/orchestrate/SKILL.md`**: a short section before "No spec
+  named?" says that when `aria.config.json` is missing, the skill asks
+  whether to run `/aria-orchestrator:setup` now (R4.1).
+- **`skills/help/SKILL.md`**: `setup` joins Start, and step 1 becomes
+  `/aria-orchestrator:setup` (R4.2). `test/help-skill.test.mjs` changes with
+  it.
+- **Model policy**: `setup: { effort: "low" }`. The skill runs commands and
+  asks one question; the judgement is in `aria init`.
+
+## 2. Interfaces and data
+
+```text
+aria init [--dry-run] [--from <file>] [--json]
+
+--json output:
+{ "ok": true,
+  "config": { …aria.config.json… },
+  "files": [ { "path": "aria.config.json", "action": "create" },
+             { "path": ".gitignore", "action": "append" },
+             { "path": ".claude/agents/code.md", "action": "create" } ],
+  "warnings": [ "no test command found: defaultVerification is empty" ] }
+refused: { "ok": false, "problems": [ "…" ] }   exit 1
+```
+
+Territories:
+
+- `lib/init.mjs`, `lib/config.mjs`, `lib/model-policy.mjs`, `bin/aria.mjs`: `engine`.
+- `skills/setup/**`, `skills/help/SKILL.md`, `skills/orchestrate/SKILL.md`, `README.md`, `CHANGELOG.md`, `docs/specs/0004-help/requirements.md`: `content`.
+- `test/init-cli.test.mjs`, `test/setup-skill.test.mjs`, `test/help-skill.test.mjs`, `test/fixtures/init/**`: `test`.
+
+## 3. Migrations and rollout
+
+None: no stored data changes. Repositories that already have a config are not
+touched (R2.5). `templates/aria.config.json` stays as the reference for
+editing by hand. Spec 0004's requirements get a divergence note pointing at
+R4.2. The site's first steps change in a site pull request after this spec
+lands.
+
+## 4. Risks and alternatives considered
+
+- **Only a skill, with the model inferring paths**: rejected by the owner
+  on 2026-12-02. The result would not be deterministic and would be hard to
+  test.
+- **Only `aria init`, writing without a question**: rejected. A first
+  write into someone's repository should be seen and confirmed.
+- **The skill writes the config with the Write tool**: rejected. Validation
+  and the never-overwrite rule would live in a prompt instead of code.
+  `--from` keeps both in `lib/init.mjs`.
+- **Naming the agent `backend`, as the template does**: rejected. Most
+  repositories are not split that way, and v0.3 brings real
+  `frontend`/`backend` templates. `code` names what the agent writes.
+- **Risk: the inferred paths are too wide** (`packages/**` covers
+  everything). This is accepted: the owner sees the paths before the click,
+  and `allowed_paths` per task narrow them in every run.
+- **Risk: `aria init` writes governance files**. This is mitigated by
+  never-overwrite and by the click. It runs locally and is not a hook.
+
+## 5. Verification
+
+`npm test` (`test/init-cli.test.mjs` on fixture repositories made in a temp
+directory, `test/setup-skill.test.mjs`, `test/help-skill.test.mjs`) and
+`node bin/aria.mjs validate contracts`. Manual: `/aria-orchestrator:setup` run
+once in a session on a scratch repository, with its output in the pull
+request.
