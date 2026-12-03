@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 const path = (relative) => new URL(`../${relative}`, import.meta.url);
 const GROUPS = {
-	Start: ["orchestrate", "interview", "spec", "follow-run"],
+	Start: ["setup", "orchestrate", "interview", "spec", "follow-run"],
 	Review: ["security", "pr-review", "doubt-review", "presenter", "reality-check"],
 	Engineering: ["test", "debugging", "deprecation", "source-grounding"],
 	Help: ["help"],
@@ -104,7 +104,7 @@ test("R1.6: help frontmatter keys are exactly name, description, effort, disable
 	assert.deepEqual(keys, ["description", "disable-model-invocation", "effort", "name"]);
 });
 
-test("R1.2, R1.3: the real help names every skill folder once, in the groups of R1.3", () => {
+test("R1.2, R1.3, R4.2: the real help names every skill folder once, in the groups of R1.3", () => {
 	const groups = groupsOf(realHelp());
 	for (const [group, names] of Object.entries(GROUPS)) {
 		assert.deepEqual([...groups[group]].sort(), [...names].sort(), `group ${group}`);
@@ -164,15 +164,19 @@ test("R1.4: the body tells Claude to run aria --help and holds no line of its ou
 	assert.deepEqual(copied, [], "the skill holds a copy of aria --help output");
 });
 
-test("R1.5: the first steps are present, in order", () => {
+test("R1.5, R4.2: the first steps are present, in order, and step 1 is setup", () => {
 	const { body } = split(realHelp());
 	const start = body.search(/^##\s+First steps/m);
 	assert.ok(start >= 0, "no First steps section");
 	const steps = body.slice(start);
-	const a = steps.indexOf("templates/aria.config.json");
+	const first = steps.split("\n").find((line) => /^\s*1\.\s/.test(line));
+	assert.ok(first, "step 1 missing");
+	assert.match(first, /\/aria-orchestrator:setup/, "R4.2: step 1 must be /aria-orchestrator:setup");
+	assert.ok(!first.includes("templates/aria.config.json"), "R4.2: step 1 must not copy templates/aria.config.json");
+	const a = steps.indexOf("/aria-orchestrator:setup");
 	const b = steps.indexOf("/aria-orchestrator:spec");
 	const c = steps.search(/\/aria-orchestrator:orchestrate\s+<spec>/);
-	assert.ok(a >= 0, "step 1 missing: copy templates/aria.config.json");
+	assert.ok(a >= 0, "step 1 missing: /aria-orchestrator:setup");
 	assert.ok(b > a, "step 2 missing or out of order: /aria-orchestrator:spec");
 	assert.ok(c > b, "step 3 missing or out of order: /aria-orchestrator:orchestrate <spec>");
 	assert.equal(body.lastIndexOf("\n## "), body.indexOf("\n## First steps"), "First steps must be the last section");
