@@ -1,7 +1,7 @@
 # Design: setup
 
 **Spec ID:** 0005
-**Status:** Implemented (PR #35); the manual session check of R3.2 to R3.7 is pending; security F1 to F5 (Low/Info) are left for a follow-up
+**Status:** Implemented (PR #35); R3.2 to R3.7 checked in a real session on 2026-12-03; security F1 to F5 (Low/Info) tracked in issues #38 to #42
 
 ## 1. Approach
 

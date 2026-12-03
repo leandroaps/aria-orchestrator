@@ -1,7 +1,7 @@
 # Tasks: setup
 
 **Spec ID:** 0005
-**Status:** Implemented (PR #35); the manual session check of R3.2 to R3.7 is pending; security F1 to F5 (Low/Info) are left for a follow-up
+**Status:** Implemented (PR #35); R3.2 to R3.7 checked in a real session on 2026-12-03; security F1 to F5 (Low/Info) tracked in issues #38 to #42
 
 - [x] **T1** Write the failing tests for `aria init` (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R4.3 — landed in 77b96e4, accepted in run 20261203T020351Z-b3bd00
 
@@ -120,7 +120,7 @@
 ## Done criteria
 
 - [x] Every R#.# verified by `npm test`, with every earlier test still green: 389 tests passed and 0 failed in the closing gates of run 20261203T020351Z-b3bd00.
-- [ ] The manual session above recorded in the pull request. Pending: the owner or the Lead runs it before merge.
+- [x] The manual session above, run after merge on 2026-12-03 and recorded in PR #35 (comment) and below.
 - [x] `security` reviewed the change (aria-review, blocks_closing false): the `lib/**` and `.claude/agents/**` handling, `skills/setup/SKILL.md` and `skills/orchestrate/SKILL.md` (consent), and the full diffs of `bin/aria.mjs` and `lib/config.mjs`, which must hold only the `init` command and the hint (S0005-P5).
 - [x] `Status:` updated in the three files (by the Lead at close-out).
 - [x] The draft pull request marked ready for review.
@@ -135,3 +135,12 @@
   - F3 (Low): the setup question does not name the agents and paths in the Write option.
   - F4 (Info): writeInit writes the config first, so a later failure leaves a partial setup and prints a stack trace.
   - F5 (Info): a non-JSON `--from` error echoes an excerpt of the file.
+  - Tracked as issues #38 (F1), #39 (F2), #40 (F3), #41 (F4) and #42 (F5).
+- Manual session (2026-12-03), `claude --plugin-dir` at main 8a647b5 on a scratch git repository with `src/`, `test/` and a `package.json` test script:
+  - R3.2: the summary matched `aria init --dry-run --json` exactly (code `src/**`, test `test/**`, both `npm test`; security read-only; no warnings; three files).
+  - R3.3: one `AskUserQuestion` with Write, Adjust and Cancel.
+  - R3.4: Adjust asked what to change; "rename the agent code to backend" produced a temporary config outside the repository and a new proposal with `backend` and `.claude/agents/backend.md`, then the same question again.
+  - R3.5: Write created `aria.config.json`, `.gitignore` (`.aria/`) and `.claude/agents/code.md`; `aria validate config` reported it valid.
+  - R3.6: Cancel wrote nothing; `git status --short` showed only `package.json`, `src/` and `test/`.
+  - R3.7: a second run with the config present said so and stopped, offering no overwrite.
+  - Seen in passing: the skill's first attempt to write the temporary file with a shell heredoc failed (the owner's shell aliases `cat`); it recovered by writing the file with an edit tool.
