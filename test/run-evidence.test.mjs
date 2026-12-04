@@ -119,6 +119,27 @@ test("requirements: ok needs evidence, and only the task's own count", () => {
 	]);
 });
 
+// R2.7: the finding names the evidence keys that are not requirements of the task.
+test("R2.7: a grouped evidence key is named in the finding for the requirement it left bare", () => {
+	const findings = compareHandoffToDelta(
+		{ changed_files: [], requirements: { "R1.1": "ok" }, evidence: { "R1.x": "node --test" } },
+		{ paths: [] },
+		T1,
+	);
+	assert.equal(findings.length, 1);
+	assert.ok(findings[0].startsWith("R1.1 = ok without an evidence reference"), findings[0]);
+	assert.match(findings[0], /R1\.x/);
+});
+
+test("R2.7: evidence keyed by the exact requirement gives no finding", () => {
+	const findings = compareHandoffToDelta(
+		{ changed_files: [], requirements: { "R1.1": "ok" }, evidence: { "R1.1": "node --test" } },
+		{ paths: [] },
+		T1,
+	);
+	assert.deepEqual(findings, []);
+});
+
 // --- Sensitive set -----------------------------------------------------------
 
 test("local settings, git config, hooks and root secrets are watched by digest", (t) => {

@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -429,6 +429,69 @@ test("run start: a retry is checked against the tree before the first attempt", 
 
 	const cancelled = run(root, ["cancel", runId, "--reason", "test"]);
 	assert.deepEqual(cancelled.json().unaccepted_paths, { T1: ["docs/outside.txt", "src/lib/new.txt"] });
+});
+
+// Spec 0006: a task whose attempt was refused keeps its owner and territory.
+// T1 and T3 are tasks of one owner ("backend") in the fixture.
+async function runWithRefusedT1(t) {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	writeFile(root, "src/lib/hidden.txt", "hidden\n");
+	const refused = run(root, ["accept", runId, "T1", handoff(root, "t1.json", HANDOFF_T1)]);
+	assert.equal(refused.code, 1);
+	return { root, runId, findings: refused.json().findings };
+}
+
+test("R1.1: run start refuses another task of the owner while T1 holds an unaccepted change", async (t) => {
+	const { root, runId } = await runWithRefusedT1(t);
+	const result = run(root, ["start", runId, "T3"]);
+	assert.notEqual(result.code, 0);
+	assert.match(result.json().error, /T1/);
+	assert.match(result.json().error, /backend/);
+	const stateFile = join(root, ".aria/runs", runId, "tasks/T3.json");
+	assert.equal(existsSync(stateFile), false, "no state is written for the refused task");
+});
+
+test("R1.3: run ready leaves the refused task out of dispatchable and lists the conflict", async (t) => {
+	const { root, runId } = await runWithRefusedT1(t);
+	const ready = run(root, ["ready", runId]).json();
+	assert.equal(ready.dispatchable.includes("T3"), false);
+	const t3 = ready.tasks.find((task) => task.id === "T3");
+	assert.ok(t3.conflicts.length > 0);
+	assert.match(t3.conflicts.join(";"), /T1/);
+});
+
+test("R1.4, R2.2: the held task restarts, and previous_findings is what accept recorded", async (t) => {
+	const { root, runId, findings } = await runWithRefusedT1(t);
+	assert.ok(findings.length > 0);
+	const retry = run(root, ["start", runId, "T1"]);
+	assert.equal(retry.code, 0, retry.stdout);
+	assert.equal(retry.json().attempt, 2);
+	assert.deepEqual(retry.json().previous_findings, findings);
+});
+
+test("R1.5: once the holding task is accepted, the other task of the owner is dispatchable", async (t) => {
+	const { root, runId } = await runWithRefusedT1(t);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	const body = { ...HANDOFF_T1, changed_files: ["src/lib/new.txt", "src/lib/hidden.txt"] };
+	const accepted = run(root, ["accept", runId, "T1", handoff(root, "t1b.json", body)]);
+	assert.equal(accepted.code, 0, accepted.stdout);
+	assert.ok(run(root, ["ready", runId]).json().dispatchable.includes("T3"));
+});
+
+test("R2.3: previous_findings is empty on a first attempt and after run fail", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	const first = run(root, ["start", runId, "T3"]);
+	assert.equal(first.code, 0, first.stdout);
+	assert.deepEqual(first.json().previous_findings, []);
+	const failed = run(root, ["fail", runId, "T3", "--category", "other", "--repro", "flaky"]);
+	assert.equal(failed.code, 0);
+	const second = run(root, ["start", runId, "T3"]);
+	assert.equal(second.code, 0, second.stdout);
+	assert.deepEqual(second.json().previous_findings, []);
 });
 
 // P7 round 4: a worker listed its change by absolute path.

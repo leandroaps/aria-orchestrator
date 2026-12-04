@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Fixed
+
+- A task that failed with an unaccepted change now keeps its owner and its
+  territory busy. `aria run start` refuses a second task of the same owner or
+  with overlapping `allowed_paths` until the first is accepted, and
+  `aria run ready` lists the conflict instead of offering that task. Before,
+  the second task's files leaked into the first task's retry (spec 0006,
+  issue #36).
+- A worker is told that `evidence` takes one key per requirement marked `ok`,
+  each the exact R#.# (no ranges, groups or wildcards), with an example. A
+  retry now receives the previous refusal verbatim, in `previous_findings`
+  from `aria run start --json`, so it fixes the refusal instead of repeating
+  it. When `ok` has no matching evidence key, the finding names the unknown
+  keys (spec 0006, issue #37).
+
 ### Removed
 
 - `network` in `plugin.json`: Claude Code does not read it, and the
