@@ -535,7 +535,10 @@ async function refuseWithKeys(t, keySets) {
 	const refusals = [];
 	for (const [index, key] of keySets.entries()) {
 		assert.equal(run(root, ["start", runId, "T1"]).code, 0, `start ${index + 1}`);
-		const body = { ...HANDOFF_T1, changed_files: [], evidence: { [key]: "node tools/check.mjs" } };
+		// A different change inside the allowed_paths each attempt, so the no-progress
+		// rule does not block before the third refusal.
+		writeFile(root, "src/lib/attempt.txt", `attempt ${index + 1}\n`);
+		const body = { ...HANDOFF_T1, changed_files: ["src/lib/attempt.txt"], evidence: { [key]: "node tools/check.mjs" } };
 		const refused = run(root, ["accept", runId, "T1", handoff(root, `t1-${index}.json`, body)]);
 		assert.equal(refused.code, 1, refused.stdout);
 		refusals.push(refused.json());
@@ -567,5 +570,16 @@ test("R1.2 (0007): stray keys that look like other findings do not change the ca
 	const { refusals, events } = await refuseWithKeys(t, keys);
 	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);
 	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
+	assert.equal(refusals[2].routing.decision, "blocked");
+});
+
+// Pre-dispatch finding S0007-11: keys with line terminators, built from escapes.
+test("R1.2, R1.3 (0007): stray keys with line terminators are one defect and the third blocks", async (t) => {
+	const keys = ["x\n1", "x\r2", "x 3"];
+	const { refusals, events } = await refuseWithKeys(t, keys);
+	assert.equal(events.length, 3);
+	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);
+	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
+	assert.equal(refusals[0].routing.decision, "route_to_owner");
 	assert.equal(refusals[2].routing.decision, "blocked");
 });

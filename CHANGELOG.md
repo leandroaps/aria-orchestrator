@@ -15,7 +15,10 @@
   retry now receives the previous refusal verbatim, in `previous_findings`
   from `aria run start --json`, so it fixes the refusal instead of repeating
   it. When `ok` has no matching evidence key, the finding names the unknown
-  keys (spec 0006, issue #37).
+  keys (spec 0006, issue #37). The finding now names every stray key, and
+  changing the keys between attempts no longer resets the limit of three
+  (spec 0007). Earlier findings reach the retry quoted JSON-encoded, one per
+  line (spec 0007).
 
 ### Removed
 
