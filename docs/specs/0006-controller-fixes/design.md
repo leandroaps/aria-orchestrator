@@ -1,7 +1,7 @@
 # Design: controller fixes
 
 **Spec ID:** 0006
-**Status:** Draft
+**Status:** Implemented (commit ea83a37, run 20261203T231929Z-73000b cancelled before review) except R2.7, narrowed to stray keys not in R#.# form; security findings F1 and F2 open; both completed by spec 0007; final security review pending
 
 ## 1. Approach
 

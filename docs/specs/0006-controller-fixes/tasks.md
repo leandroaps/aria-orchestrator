@@ -1,9 +1,9 @@
 # Tasks: controller fixes
 
 **Spec ID:** 0006
-**Status:** Draft
+**Status:** Implemented (commit ea83a37, run 20261203T231929Z-73000b cancelled before review) except R2.7, narrowed to stray keys not in R#.# form; security findings F1 and F2 open; both completed by spec 0007; final security review pending
 
-- [ ] **T1** Write the failing tests for the controller and the worker prompt (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7
+- [x] **T1** Write the failing tests for the controller and the worker prompt (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7 — landed in ea83a37; R2.4 tests did not require encoding (see 0007)
 
   `test/run-state.test.mjs` calls `concurrencyConflicts` with a contract of
   T1 and T3 of one owner: T1 `failed` or `unknown` gives a conflict for T3
@@ -50,7 +50,7 @@
     - node --check test/workflow-steps.test.mjs
   ```
 
-- [ ] **T2** Hold the owner and territory for an unaccepted change, return `previous_findings`, name stray evidence keys (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.2, R2.3, R2.7
+- [x] **T2** Hold the owner and territory for an unaccepted change, return `previous_findings`, name stray evidence keys (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.2, R2.3, R2.7 — landed in ea83a37; R2.7 narrowed on attempt 2 (see 0007)
 
   As in `design.md` §1. The verification runs every suite that reads the
   run state, so a regression in the guard code fails here.
@@ -66,7 +66,7 @@
     - node --test test/run-state.test.mjs test/run-cli.test.mjs test/run-evidence.test.mjs test/approval-flow.test.mjs test/status-cli.test.mjs test/status.test.mjs test/e2e.test.mjs test/tool-guard.test.mjs test/loop.test.mjs
   ```
 
-- [ ] **T3** Tell the worker how to key evidence and quote the previous findings (`engine`) → R2.1, R2.4, R2.5, R2.6
+- [x] **T3** Tell the worker how to key evidence and quote the previous findings (`engine`) → R2.1, R2.4, R2.5, R2.6 — landed in ea83a37
 
   `START_SCHEMA` and the worker prompt in `workflows/aria-execute.js`, as in
   `design.md` §1.
@@ -81,7 +81,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T4** Add the CHANGELOG entry (`content`) → R1.1, R2.1
+- [x] **T4** Add the CHANGELOG entry (`content`) → R1.1, R2.1 — landed in ea83a37
 
   Under `## Unreleased`, a `### Fixed` section with two entries, one for
   each issue (#36, #37), saying what the user sees change.
