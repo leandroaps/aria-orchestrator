@@ -37,8 +37,23 @@
   declaring `port:3000` and T2 of another owner, disjoint territory, same
   resource, gives no conflict for T2 (R3.1, expected green as a guard).
 
-  Record the red run of the four files in the handoff, naming which cases
-  are red and which pass already as guards.
+  The four files already hold these cases from the cancelled run
+  `20261204T023716Z-8c812a` (commit `525c1f6`); this task corrects them:
+
+  - The two `run-cli` sequences change a file inside the task's
+    `allowed_paths` before each attempt (a different content each time), so
+    the no-progress rule (`noProgress`, two refusals in a row on the same
+    change) does not block at attempt 2, and the third `accept` is the one
+    that returns `blocked`.
+  - A third `run-cli` sequence uses stray keys that contain line
+    terminators, `"x\n1"`, `"x\r2"` and `"x\u20283"` (built from escapes,
+    no literal separator in the file): one `defect_key`, category
+    `missing_evidence`, the third `blocked` (R1.2, R1.3; pre-dispatch finding
+    S0007-11).
+
+  Keep every other case as committed. Record the red run of the four files
+  in the handoff, naming which cases are red and which pass already as
+  guards.
 
   ```yaml task-meta
   id: T1
@@ -58,7 +73,9 @@
 - [ ] **T2** Name every stray key and keep it out of the defect identity (`engine`) → R1.1, R1.2, R1.3, R3.1
 
   As in `design.md` §1. Never edit a test to make it pass: a red test
-  outside `allowed_paths` is reported in `blocked_by`.
+  outside `allowed_paths` is reported in `blocked_by`. The verification
+  runs every test file except `test/workflow-steps.test.mjs`, whose 0007
+  cases stay red until T3; T4's `npm test` runs them all.
 
   ```yaml task-meta
   id: T2
@@ -68,7 +85,7 @@
     - lib/run-controller.mjs
     - lib/run-state.mjs
   verification:
-    - npm test
+    - node --test test/approval-flow.test.mjs test/brand.test.mjs test/cli.test.mjs test/config-schema.test.mjs test/config.test.mjs test/contracts.test.mjs test/e2e.test.mjs test/experience.test.mjs test/help-skill.test.mjs test/hooks-wiring.test.mjs test/impact.test.mjs test/init-cli.test.mjs test/loop.test.mjs test/manifests.test.mjs test/node-version.test.mjs test/prompt-hook.test.mjs test/push-gate.test.mjs test/question-hook.test.mjs test/run-cli.test.mjs test/run-evidence.test.mjs test/run-state.test.mjs test/setup-skill.test.mjs test/site-workflow.test.mjs test/spec-graph.test.mjs test/status-cli.test.mjs test/status.test.mjs test/templates.test.mjs test/tool-guard.test.mjs test/validate.test.mjs test/workflows.test.mjs
   ```
 
 - [ ] **T3** Quote previous findings JSON-encoded (`engine`) → R2.1, R2.2
@@ -106,7 +123,11 @@
 
 - T1: run the four files yourself before accepting; the red run shows R1.1, R1.2, R1.3, R2.1 and R2.2 red, and
   R3.1 green as a guard.
-- T2: the stored findings and `previous_findings` keep the suffix; only the
+- T1: existing cases unchanged except the ones this task names; test
+  counts per file never lower than in `525c1f6`.
+- T2: the cut uses `indexOf`/`slice`, not a regex; the
+  `lib/run-controller.mjs` diff stays inside `acceptCommand`'s defect
+  block. The stored findings and `previous_findings` keep the suffix; only the
   `reproduction` and the category lose it. No test file changed.
   `lib/run-state.mjs` is unchanged unless T1's red run showed R3.1 red, and
   the change in `lib/run-evidence.mjs` only drops the R#.# filter.
