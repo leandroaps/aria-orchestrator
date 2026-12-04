@@ -27,6 +27,13 @@
 
 ### Added
 
+- `aria retro <run-id> [--json]` and `/aria-orchestrator:retro`. The command
+  lists, read-only, the defects, retried tasks and unfinished tasks of a
+  closed run. The skill turns them, with the owner's notes, the session log
+  and the pull request's review comments, into proposed checks, hooks or
+  controller changes, each naming the prompt text it makes redundant, and
+  writes at most one draft spec after the owner chooses. Method adapted from
+  Matt Pocock's `retro` skill (MIT) (spec 0008).
 - `/aria-orchestrator:setup` and `aria init [--dry-run] [--from <file>]`
   propose `aria.config.json` from the repository and write it, the `.aria/`
   ignore line and the agent files only after the owner approves. It never
