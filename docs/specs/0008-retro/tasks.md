@@ -55,17 +55,21 @@
     - node --test test/retro-cli.test.mjs test/cli.test.mjs
   ```
 
-- [ ] **T3** Write the `retro` skill, README line, CHANGELOG entry and notice (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R2.20, R2.21, R2.22, R3.1
+- [ ] **T3** Write the `retro` skill, its line in the `help` skill, README line, CHANGELOG entry and notice (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R2.20, R2.21, R2.22, R3.1
 
   As in `design.md` §1. Adapt the method of Matt Pocock's `retro`
   (mattpocock-skills 1.3.1, MIT), not its text, and credit it in
-  `THIRD_PARTY_NOTICES.md` in the file's existing format (R3.1).
+  `THIRD_PARTY_NOTICES.md` in the file's existing format (R3.1). List the
+  new skill in `skills/help/SKILL.md`, in one of its groups:
+  `test/help-skill.test.mjs` requires every skill there (added after run
+  20261204T134832Z-762744's T3 attempt 1 found it missing).
 
   ```yaml task-meta
   id: T3
   depends_on: [T1, T2]
   allowed_paths:
     - skills/retro/SKILL.md
+    - skills/help/SKILL.md
     - README.md
     - CHANGELOG.md
     - THIRD_PARTY_NOTICES.md
