@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- The `plugin-guard-code` impact rule in this repository's
+  `aria.config.json` now also matches `bin/**` and `skills/**`, so a change
+  to the CLI or to a skill requires the `security` review, as spec 0008
+  already stated (issue #54). `aria.config.json` itself was already
+  covered by the governance list in `lib/impact.mjs`.
+
 ## 0.2.0 — 2026-12-04
 
 ARIA now sets up a repository (`/setup`), lists its own commands (`/help`)

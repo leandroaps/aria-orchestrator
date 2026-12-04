@@ -61,9 +61,11 @@
         "hooks/**",
         "workflows/**",
         "lib/**",
+        "bin/**",
         "schema/**",
         ".claude-plugin/**",
-        "agents/**"
+        "agents/**",
+        "skills/**"
       ]
     }
   ],
