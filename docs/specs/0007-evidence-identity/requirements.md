@@ -1,7 +1,7 @@
 # Requirements: evidence keys, defect identity and quoted findings
 
 **Spec ID:** 0007
-**Status:** Implemented (run 20261204T025254Z-1f2192, commit 0bc48bb); every R#.# verified by npm test (411/411); final security review: Low only (S0007-F1: the escape regex in workflows/aria-execute.js holds raw U+2027, U+202A and U+FFFF; S0007-F2 and S0007-F3 belong to the accepted non-goal S0007-2, follow-up issues not yet filed)
+**Status:** Implemented (run 20261204T025254Z-1f2192, commit 0bc48bb); every R#.# verified by npm test (411/411); final security review: Low only (S0007-F1: the escape regex in workflows/aria-execute.js holds raw U+2027, U+202A and U+FFFF; S0007-F2 and S0007-F3 belong to the accepted non-goal S0007-2, tracked in issues #45 to #50)
 
 ## 1. Summary
 
