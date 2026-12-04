@@ -34,6 +34,7 @@ import {
 	selectCommand,
 	observeCommand,
 } from "../lib/run-controller.mjs";
+import { retroJson, retroReport, retroText } from "../lib/retro.mjs";
 import { renderRunStatus } from "../lib/experience/run-status.mjs";
 import { manualGate } from "../lib/push-gate.mjs";
 import { REQUIRED_WORKFLOWS, workflowProblems } from "../lib/workflow-check.mjs";
@@ -81,6 +82,10 @@ Status:
   status [<run-id>]                     A run at a glance and its next step
                                         (default: the most recent run)
            [--verbose | --debug]        ...every task, or also digests and paths
+
+Retro:
+  retro <run-id>                        What a closed run recorded: defects,
+                                        retries, unfinished tasks (read-only)
 
 Run commands (one orchestration run of a spec):
   run create <spec>                     Create a run from the spec's plan
@@ -639,6 +644,19 @@ function status(ctx, [given]) {
 	);
 }
 
+// Read-only: prints nothing to stdout when the run cannot be read.
+function retro(ctx, [runId]) {
+	let output;
+	try {
+		output = ctx.json ? [retroJson(retroReport(ctx.root, runId))] : retroText(ctx.root, runId);
+	} catch (error) {
+		ctx.out.stderr(`aria retro: ${error.message}`);
+		return 1;
+	}
+	for (const line of output) ctx.out.stdout(line);
+	return 0;
+}
+
 // `args`: positional names, `?` marks an optional one. `options`: the
 // command-specific flags it accepts.
 const COMMANDS = {
@@ -654,6 +672,7 @@ const COMMANDS = {
 	gate: { run: gateCommand, args: [] },
 	init: { run: init, args: [], options: ["dry-run", "from"] },
 	status: { run: status, args: ["run-id?"], options: ["verbose", "debug"] },
+	retro: { run: retro, args: ["run-id"] },
 	"run create": { run: runCreate, args: ["spec"] },
 	"run plan": { run: runPlan, args: ["run-id"] },
 	"run status": { run: runStatus, args: ["run-id"] },

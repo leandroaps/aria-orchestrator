@@ -32,6 +32,7 @@ Print each group and its lines as written here.
 - `/aria-orchestrator:doubt-review` - ask a fresh reviewer to disprove one decision.
 - `/aria-orchestrator:presenter` - check a spec's coherence and keep the project-state presentation current.
 - `/aria-orchestrator:reality-check` - compare what a spec claims with what the repository holds.
+- `/aria-orchestrator:retro` - turn the defects of a finished run into proposed checks, after you approve each one.
 
 ## Engineering
 

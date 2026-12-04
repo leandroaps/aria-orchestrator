@@ -120,6 +120,11 @@ output is a terminal, symbols fall back to ASCII where Unicode is not safe,
 and `--json` output never carries an escape code.
 
 
+`aria retro <run-id> [--json]` lists what a closed run got wrong: every
+defect with its attempts and findings, tasks accepted after a retry and
+tasks left unfinished. It is read-only; `/aria-orchestrator:retro` reasons
+over it.
+
 `aria run <command>` drives one orchestration run of a spec. Its state lives
 in `.aria/runs/<run-id>/`; locks and approval events live in the git common
 dir, so every worktree sees them.
@@ -165,6 +170,7 @@ controller.
 | Skill | `debugging`, `deprecation` | Root-cause debugging; removing code without breaking its users |
 | Skill | `test`, `security`, `presenter` | The method of each reviewing or testing role |
 | Skill | `follow-run` | One `/loop` tick over the selected run |
+| Skill | `retro` | Turns a closed run's mistakes into proposed checks and, if the owner keeps any, one draft spec |
 | Skill | `help` | `/aria-orchestrator:help` lists every slash command and every `aria` command |
 | Agent | `controller` | Runs the one `aria` command a workflow step gives it |
 | Agent | `security`, `test`, `pr`, `presenter` | The core roles; the project's own agents (`backend`, `frontend`…) live in its `.claude/agents/` |
