@@ -66,7 +66,7 @@
 
   ```yaml task-meta
   id: T3
-  depends_on: [T1, T2]
+  depends_on: [T1, T2, T4]
   allowed_paths:
     - skills/retro/SKILL.md
     - skills/help/SKILL.md
@@ -77,6 +77,23 @@
     - node --test test/retro-skill.test.mjs test/retro-cli.test.mjs
     - npm test
     - node bin/aria.mjs validate contracts
+  ```
+
+- [ ] **T4** Add `retro` to the Review group the help test expects (`test`) → R2.1
+
+  `test/help-skill.test.mjs` hard-codes the skills of each help group in
+  `GROUPS`; add `retro` to `Review`. Found by T3 attempt 2 of run
+  20261204T134832Z-762744: listing the skill in `skills/help/SKILL.md`
+  fails that test until `GROUPS` names it. It runs before T3 finishes, so
+  T3's `npm test` covers both.
+
+  ```yaml task-meta
+  id: T4
+  depends_on: [T1]
+  allowed_paths:
+    - test/help-skill.test.mjs
+  verification:
+    - node --check test/help-skill.test.mjs
   ```
 
 ## Lead checks before accepting

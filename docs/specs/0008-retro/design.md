@@ -102,6 +102,7 @@ says so and `THIRD_PARTY_NOTICES.md` credits it (R3.1). No text is copied.
 | `lib/model-policy.mjs` | `engine` | `retro` entry |
 | `skills/retro/SKILL.md` | `content` | new skill |
 | `skills/help/SKILL.md` | `content` | one line naming `retro` in a group (`test/help-skill.test.mjs`) |
+| `test/help-skill.test.mjs` | `test` | `retro` in the `Review` entry of `GROUPS` |
 | `README.md`, `CHANGELOG.md` | `content` | skill line, Unreleased entry |
 | `THIRD_PARTY_NOTICES.md` | `content` | credit for Matt Pocock's `retro` (R3.1) |
 | `test/retro-cli.test.mjs`, `test/retro-skill.test.mjs` | `test` | tests; their runs are built at test time |
