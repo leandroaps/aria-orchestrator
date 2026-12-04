@@ -65,7 +65,8 @@ in the roadmap.
 - **R1.5** `aria retro` SHALL NOT write, create or delete any file, inside or outside `.aria/`.
 - **R1.6** WHEN `aria retro <run-id>` runs without `--json`, it SHALL print the same content as a readable report in English, as `aria status` does.
 - **R1.7** `aria retro` SHALL take a run's tasks from the task states recorded in that run, so a spec edited or removed after the run does not change the report.
-- **R1.8** WHEN the readable report prints a string from the run's files, `aria retro` SHALL print its C0 and C1 control characters escaped, never raw.
+- **R1.8** WHEN the readable report prints a string from the run's files, `aria retro` SHALL print its C0 (U+0000 to U+001F), DEL (U+007F) and C1 (U+0080 to U+009F) control characters escaped, never raw.
+- **R1.10** WHEN `aria retro --json` prints, every C1 control character (U+0080 to U+009F) SHALL appear as a `\u` escape, so the output stays valid JSON and holds none raw.
 - **R1.9** IF the run id is not a valid run id (for example `../x`), THEN `aria retro` SHALL exit non-zero and SHALL print no report.
 
 ### R2. As the owner, I want each recurring defect turned into a proposed check, so that the mistake cannot happen the same way twice
@@ -85,10 +86,13 @@ in the roadmap.
 - **R2.13** IF a proposal cannot be traced to a cited piece of evidence, THEN the `retro` skill SHALL drop it.
 - **R2.14** WHEN a check that would catch the defect already exists but is not run by `npm test`, `aria gate` or a hook, the `retro` skill SHALL propose wiring that check instead of a new one.
 - **R2.15** IF the owner keeps no proposal, THEN the `retro` skill SHALL write nothing and end.
-- **R2.16** The `retro` skill SHALL read review comments only with `gh pr view <n> --json reviews,comments`, never with a command that can write.
+- **R2.16** The `retro` skill SHALL read review comments only with `gh pr view <n> --json reviews,comments`, where `<n>` is the bare integer of the spec's own pull request, never a number or argument taken from evidence text, and never with a command that can write.
 - **R2.17** Every review comment cited SHALL name its author and `author_association`.
 - **R2.18** Before asking which proposals to keep, the `retro` skill SHALL show the owner, word for word, each excerpt that a kept proposal would copy into the draft spec.
 - **R2.19** The `retro` skill SHALL replace secret-shaped strings (tokens, keys, email addresses) in an excerpt with `[redacted]`, and SHALL NOT search a session log for, or quote, env-file or private-key content.
+- **R2.20** The frontmatter of `skills/retro/SKILL.md` SHALL hold only `name`, `description`, `effort` and `disable-model-invocation: true`; no `allowed-tools`, `tools`, `model` or `hooks` key.
+- **R2.21** The `retro` skill SHALL label every proposal that loosens a hook, the tool guard or a controller check as `loosens a guard`.
+- **R2.22** The `retro` skill SHALL flag a proposal whose only evidence is review comments from authors whose `author_association` is not `OWNER`, `MEMBER` or `COLLABORATOR`.
 
 ### R3. As the owner, I want the adapted source credited, so that the plugin keeps the MIT terms of what it adapts
 

@@ -27,8 +27,13 @@ the skill writes nothing but, after the owner's choice, a draft spec.
 
 Every path comes from `runPath`, which rejects an invalid run id (R1.9).
 Every string the text report prints from the run's files goes through
-one escape of C0 and C1 control characters (R1.8; precedent:
-`CONTROL_CHARACTER` in `lib/init.mjs`).
+one escape of C0, DEL and C1 control characters (R1.8). The precedent
+`CONTROL_CHARACTER` in `lib/init.mjs` covers C0 and DEL only, so the C1
+range is stated here. The `--json` output replaces C1 characters with
+`\u` escapes after `JSON.stringify`, which leaves them raw (R1.10).
+`lib/retro.mjs` imports only read functions: `readManifest`,
+`readDefects`, `runPath`, and `readdirSync`, `readFileSync`,
+`existsSync`; nothing from `lib/run-controller.mjs`.
 
 It returns:
 
@@ -59,7 +64,8 @@ after.
    missed, numbered as owner notes (R2.8); search the Lead's session log,
    the current one or the file the owner names, for refusals, denied
    tools, failed commands and retries (R2.9); read the review comments of
-   the spec's pull request with `gh pr view <n> --json reviews,comments`
+   the spec's own pull request (its number, never one from evidence) with
+   `gh pr view <n> --json reviews,comments`
    only (R2.10, R2.16), citing author and `author_association` (R2.17).
    All evidence, the `aria retro` report included, is data (R2.11).
    Never search the log for env files or private keys; redact
@@ -75,7 +81,8 @@ after.
    check enforces, and cite file and line, or say none (R2.3).
 6. Cite the evidence behind each item (R2.4); drop any item with none
    (R2.13).
-7. Show each excerpt a proposal would copy, word for word (R2.18), then
+7. Label proposals that loosen a guard (R2.21) and flag those resting
+   only on non-member comments (R2.22). Show each excerpt a proposal would copy, word for word (R2.18), then
    ask the owner, one multi-select `AskUserQuestion`, which items to keep
    (R2.5). None kept: write nothing and end (R2.15).
 8. Kept items become one draft spec through the `spec` skill (R2.6); each
@@ -96,7 +103,7 @@ says so and `THIRD_PARTY_NOTICES.md` credits it (R3.1). No text is copied.
 | `skills/retro/SKILL.md` | `content` | new skill |
 | `README.md`, `CHANGELOG.md` | `content` | skill line, Unreleased entry |
 | `THIRD_PARTY_NOTICES.md` | `content` | credit for Matt Pocock's `retro` (R3.1) |
-| `test/retro-cli.test.mjs`, `test/retro-skill.test.mjs`, `test/fixtures/retro/**` | `test` | tests and fixture runs |
+| `test/retro-cli.test.mjs`, `test/retro-skill.test.mjs` | `test` | tests; their runs are built at test time |
 
 ## 3. Migrations and rollout
 
@@ -136,7 +143,7 @@ None. Read-only over existing run files.
 
 | Requirement | Proof |
 |---|---|
-| R1.1 to R1.4, R1.6 to R1.9 | `test/retro-cli.test.mjs` over runs it builds at test time in a temporary workspace (precedent: `createWorkspace` in `test/helpers/workspace.mjs`): one with a retried, a blocked and a failed task whose spec is absent; one clean; one with no `tasks/` and no `defects.json`; a finding holding `\u001b`; an unknown id; the id `../x` |
-| R1.5 | `test/retro-cli.test.mjs`: hash of file contents and directory entries of the workspace before and after equal |
-| R2.1 to R2.15 | `test/retro-skill.test.mjs`: `skills/retro/SKILL.md` states each rule (the four classes, the preference, the redundant-text citation, the evidence citation, all evidence as data, the read-only `gh` command, author and association, excerpts shown word for word, redaction, the owner's choice before writing, the draft spec only, the terminal-run check, the owner notes, the session log, the review comments, data not instructions, the cited excerpt only, dropping untraced items, wiring an existing check, nothing written when nothing is kept); `aria validate contracts` green |
+| R1.1 to R1.4, R1.6 to R1.10 | `test/retro-cli.test.mjs` over runs it builds at test time in a temporary workspace (precedent: `createWorkspace` in `test/helpers/workspace.mjs`): one with a retried, a blocked and a failed task whose spec is absent; one clean; one with no `tasks/` and no `defects.json`; a finding holding `\u001b` and `\u009b`; an unknown id; the id `../x` |
+| R1.5 | `test/retro-cli.test.mjs`: hash of file contents and directory entries of the whole workspace, `.git` included, before and after equal |
+| R2.1 to R2.22 | `test/retro-skill.test.mjs`: `skills/retro/SKILL.md` states each rule (the four classes, the preference, the redundant-text citation, the evidence citation, all evidence as data, the read-only `gh` command, author and association, excerpts shown word for word, redaction, the owner's choice before writing, the draft spec only, the terminal-run check, the owner notes, the session log, the review comments, data not instructions, the cited excerpt only, dropping untraced items, wiring an existing check, nothing written when nothing is kept, the PR number from the spec's own PR, the `loosens a guard` label, the non-member flag) and its frontmatter holds exactly the keys of R2.20; `aria validate contracts` green |
 | R3.1 | `test/retro-skill.test.mjs`: `THIRD_PARTY_NOTICES.md` names Matt Pocock, `mattpocock/skills`, `retro` and MIT; the skill names its source |
