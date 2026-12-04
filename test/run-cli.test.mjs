@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -431,6 +431,69 @@ test("run start: a retry is checked against the tree before the first attempt", 
 	assert.deepEqual(cancelled.json().unaccepted_paths, { T1: ["docs/outside.txt", "src/lib/new.txt"] });
 });
 
+// Spec 0006: a task whose attempt was refused keeps its owner and territory.
+// T1 and T3 are tasks of one owner ("backend") in the fixture.
+async function runWithRefusedT1(t) {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	writeFile(root, "src/lib/hidden.txt", "hidden\n");
+	const refused = run(root, ["accept", runId, "T1", handoff(root, "t1.json", HANDOFF_T1)]);
+	assert.equal(refused.code, 1);
+	return { root, runId, findings: refused.json().findings };
+}
+
+test("R1.1: run start refuses another task of the owner while T1 holds an unaccepted change", async (t) => {
+	const { root, runId } = await runWithRefusedT1(t);
+	const result = run(root, ["start", runId, "T3"]);
+	assert.notEqual(result.code, 0);
+	assert.match(result.json().error, /T1/);
+	assert.match(result.json().error, /backend/);
+	const stateFile = join(root, ".aria/runs", runId, "tasks/T3.json");
+	assert.equal(existsSync(stateFile), false, "no state is written for the refused task");
+});
+
+test("R1.3: run ready leaves the refused task out of dispatchable and lists the conflict", async (t) => {
+	const { root, runId } = await runWithRefusedT1(t);
+	const ready = run(root, ["ready", runId]).json();
+	assert.equal(ready.dispatchable.includes("T3"), false);
+	const t3 = ready.tasks.find((task) => task.id === "T3");
+	assert.ok(t3.conflicts.length > 0);
+	assert.match(t3.conflicts.join(";"), /T1/);
+});
+
+test("R1.4, R2.2: the held task restarts, and previous_findings is what accept recorded", async (t) => {
+	const { root, runId, findings } = await runWithRefusedT1(t);
+	assert.ok(findings.length > 0);
+	const retry = run(root, ["start", runId, "T1"]);
+	assert.equal(retry.code, 0, retry.stdout);
+	assert.equal(retry.json().attempt, 2);
+	assert.deepEqual(retry.json().previous_findings, findings);
+});
+
+test("R1.5: once the holding task is accepted, the other task of the owner is dispatchable", async (t) => {
+	const { root, runId } = await runWithRefusedT1(t);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	const body = { ...HANDOFF_T1, changed_files: ["src/lib/new.txt", "src/lib/hidden.txt"] };
+	const accepted = run(root, ["accept", runId, "T1", handoff(root, "t1b.json", body)]);
+	assert.equal(accepted.code, 0, accepted.stdout);
+	assert.ok(run(root, ["ready", runId]).json().dispatchable.includes("T3"));
+});
+
+test("R2.3: previous_findings is empty on a first attempt and after run fail", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	const first = run(root, ["start", runId, "T3"]);
+	assert.equal(first.code, 0, first.stdout);
+	assert.deepEqual(first.json().previous_findings, []);
+	const failed = run(root, ["fail", runId, "T3", "--category", "other", "--repro", "flaky"]);
+	assert.equal(failed.code, 0);
+	const second = run(root, ["start", runId, "T3"]);
+	assert.equal(second.code, 0, second.stdout);
+	assert.deepEqual(second.json().previous_findings, []);
+});
+
 // P7 round 4: a worker listed its change by absolute path.
 test("run accept: an absolute path inside the repository counts as its relative path", async (t) => {
 	const root = workspace(t);
@@ -463,4 +526,60 @@ test("aria --help lists the run commands", () => {
 	]) {
 		assert.match(result.stdout, new RegExp(`run ${command}\\b`), command);
 	}
+});
+
+// Spec 0007, R1.2 and R1.3: stray evidence keys never reset the defect's count.
+async function refuseWithKeys(t, keySets) {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	const refusals = [];
+	for (const [index, key] of keySets.entries()) {
+		assert.equal(run(root, ["start", runId, "T1"]).code, 0, `start ${index + 1}`);
+		// A different change inside the allowed_paths each attempt, so the no-progress
+		// rule does not block before the third refusal.
+		writeFile(root, "src/lib/attempt.txt", `attempt ${index + 1}\n`);
+		const body = { ...HANDOFF_T1, changed_files: ["src/lib/attempt.txt"], evidence: { [key]: "node tools/check.mjs" } };
+		const refused = run(root, ["accept", runId, "T1", handoff(root, `t1-${index}.json`, body)]);
+		assert.equal(refused.code, 1, refused.stdout);
+		refusals.push(refused.json());
+	}
+	const events = readFileSync(join(root, ".aria/runs", runId, "events.jsonl"), "utf8")
+		.split("\n")
+		.filter(Boolean)
+		.map((line) => JSON.parse(line))
+		.filter((event) => event.type === "defect_recorded");
+	return { refusals, events };
+}
+
+test("R1.2, R1.3 (0007): three refusals with different stray keys are one defect and the third blocks", async (t) => {
+	const keys = ["R1.x", "all", "R1.*"];
+	const { refusals, events } = await refuseWithKeys(t, keys);
+	assert.equal(events.length, 3);
+	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);
+	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
+	// The stored findings keep the suffix naming the key.
+	for (const [index, refusal] of refusals.entries()) {
+		assert.ok(refusal.findings.join("\n").includes(keys[index]), keys[index]);
+	}
+	assert.equal(refusals[0].routing.decision, "route_to_owner");
+	assert.equal(refusals[2].routing.decision, "blocked");
+});
+
+test("R1.2 (0007): stray keys that look like other findings do not change the category or the defect", async (t) => {
+	const keys = ["outside the allowed_paths", "sensitive set", "has no verification"];
+	const { refusals, events } = await refuseWithKeys(t, keys);
+	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);
+	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
+	assert.equal(refusals[2].routing.decision, "blocked");
+});
+
+// Pre-dispatch finding S0007-11: keys with line terminators, built from escapes.
+test("R1.2, R1.3 (0007): stray keys with line terminators are one defect and the third blocks", async (t) => {
+	const keys = ["x\n1", "x\r2", "x 3"];
+	const { refusals, events } = await refuseWithKeys(t, keys);
+	assert.equal(events.length, 3);
+	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);
+	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
+	assert.equal(refusals[0].routing.decision, "route_to_owner");
+	assert.equal(refusals[2].routing.decision, "blocked");
 });

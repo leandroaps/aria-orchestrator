@@ -424,6 +424,55 @@ test("concurrency: at most three, one per owner, no shared territory or resource
 	);
 });
 
+const inState = (state, ...ids) =>
+	Object.fromEntries(ids.map((id) => [id, { task_id: id, state }]));
+
+// R1.1: an unaccepted change from a failed or unknown attempt keeps its owner.
+test("concurrency R1.1: a failed or unknown task holds its owner", (t) => {
+	const { contract } = parallelContract(t);
+	for (const state of ["failed", "unknown"]) {
+		const conflicts = concurrencyConflicts(contract, inState(state, "T1"), "T5").join(";");
+		assert.match(conflicts, /T1/, state);
+		assert.match(conflicts, /backend/, state);
+		assert.match(conflicts, new RegExp(state), state);
+	}
+});
+
+// R1.2: ... and its territory.
+test("concurrency R1.2: a failed task holds its territory against another owner", (t) => {
+	const { contract } = parallelContract(t);
+	// T10 (performance) overlaps T1's src/lib/**.
+	const conflicts = concurrencyConflicts(contract, inState("failed", "T1"), "T10").join(";");
+	assert.match(conflicts, /territory shared with T1/);
+	assert.deepEqual(concurrencyConflicts(contract, inState("failed", "T1"), "T9"), []);
+});
+
+// Spec 0007 R3.1 (guard): a failed task's exclusive resource is released.
+test("concurrency R3.1 (0007): a failed or unknown task does not hold its exclusive resource", (t) => {
+	const { contract } = parallelContract(t);
+	// T3 declares port:3000; T4 has another owner and a disjoint territory.
+	for (const state of ["failed", "unknown"]) {
+		assert.deepEqual(concurrencyConflicts(contract, inState(state, "T3"), "T4"), [], state);
+	}
+});
+
+// R1.4: the held task itself is never refused for holding its own owner.
+test("concurrency R1.4: a task is never in conflict with itself", (t) => {
+	const { contract } = parallelContract(t);
+	for (const state of ["failed", "unknown", "running"]) {
+		assert.deepEqual(concurrencyConflicts(contract, inState(state, "T1"), "T1"), [], state);
+	}
+});
+
+// R1.6: only running tasks count toward the limit of three.
+test("concurrency R1.6: the limit of three counts only running tasks", (t) => {
+	const { contract } = parallelContract(t);
+	const failedOne = { ...running("T3", "T4", "T9"), ...inState("failed", "T6") };
+	assert.match(concurrencyConflicts(contract, failedOne, "T10").join(";"), /3 tasks already running/);
+	const twoRunning = { ...running("T3", "T4"), ...inState("failed", "T6") };
+	assert.doesNotMatch(concurrencyConflicts(contract, twoRunning, "T9").join(";"), /already running/);
+});
+
 test("external resources come from the config", (t) => {
 	const { root, contract } = parallelContract(t);
 	const t7 = contract.nodes.find((n) => n.id === "T7");
