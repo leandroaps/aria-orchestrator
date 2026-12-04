@@ -3,15 +3,20 @@
 **Spec ID:** 0008
 **Status:** Draft
 
-- [ ] **T1** Write the failing tests for `aria retro` and the `retro` skill (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R3.1
+- [ ] **T1** Write the failing tests for `aria retro` and the `retro` skill (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R3.1
 
-  Fixture runs under `test/fixtures/retro/`: one cancelled run with a task
-  accepted on attempt 2, a task blocked after three failures of one defect
-  and a task left `failed`, whose spec directory is not in the fixture
-  (R1.7); one clean run in `ready_for_review`. `test/retro-cli.test.mjs`
+  No static fixtures: `.aria/` is git-ignored at any depth, so they would
+  be missing from the verification snapshot. `test/retro-cli.test.mjs`
+  builds its runs at test time in a temporary workspace (as
+  `createWorkspace` in `test/helpers/workspace.mjs` does): one cancelled
+  run with a task accepted on attempt 2, a task blocked after three
+  failures of one defect and a task left `failed`, whose spec directory
+  is absent (R1.7), one finding holding `\u001b` (R1.8); one clean run in
+  `ready_for_review`; one run with no `tasks/` and no `defects.json`. It
   runs `aria retro` on them and asserts the JSON of `design.md` §1, the
-  readable report, the non-zero exit for an unknown id, and that the
-  fixture tree hashes the same before and after.
+  readable report with the escape raw nowhere, the non-zero exit and no
+  report for an unknown id and for `../x`, and that a hash of file
+  contents and directory entries is the same before and after.
   `test/retro-skill.test.mjs` asserts `skills/retro/SKILL.md` exists and
   states each rule of R2, and `THIRD_PARTY_NOTICES.md` the credit of R3.1,
   as listed in `design.md` §5.
@@ -24,15 +29,14 @@
   allowed_paths:
     - test/retro-cli.test.mjs
     - test/retro-skill.test.mjs
-    - test/fixtures/retro/**
   verification:
     - node --check test/retro-cli.test.mjs
     - node --check test/retro-skill.test.mjs
   ```
 
-- [ ] **T2** Add `aria retro` and the `retro` model-policy entry (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7
+- [ ] **T2** Add `aria retro` and the `retro` model-policy entry (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9
 
-  As in `design.md` §1. Read through `lib/run-state.mjs`'s readers.
+  As in `design.md` §1.
 
   Its check runs only the CLI tests: `npm test` would include T1's skill
   tests, red until T3 (the deadlock of spec 0007's T2). T3 runs the full
@@ -49,7 +53,7 @@
     - node --test test/retro-cli.test.mjs test/cli.test.mjs
   ```
 
-- [ ] **T3** Write the `retro` skill, README line, CHANGELOG entry and notice (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R3.1
+- [ ] **T3** Write the `retro` skill, README line, CHANGELOG entry and notice (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R3.1
 
   As in `design.md` §1. Adapt the method of Matt Pocock's `retro`
   (mattpocock-skills 1.3.1, MIT), not its text, and credit it in
@@ -73,10 +77,14 @@
 
 - T1: the red run shows every R1 and R2 case red.
 - T2: `aria retro` opens no file for writing and creates no directory
-  (read the diff, not only the test).
+  (read the diff, not only the test). The `bin/aria.mjs` diff touches only
+  the `retro` dispatch and its help line; the `lib/model-policy.mjs` diff
+  is one new `retro` skill entry, with the agent policy unchanged (T3's
+  check runs this repository's `bin/aria.mjs`).
 - T3: the skill never tells the Lead to edit code, config, hooks, skills or
   agents; its only write is the draft spec after the owner's choice. No
-  sentence is copied from the source skill.
+  sentence is copied from the source skill. The final security review reads
+  `skills/retro/SKILL.md` in full.
 
 ## Manual/external verification
 
