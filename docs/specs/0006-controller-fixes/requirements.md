@@ -1,7 +1,7 @@
 # Requirements: controller fixes
 
 **Spec ID:** 0006
-**Status:** Implemented (commit ea83a37, run 20261203T231929Z-73000b cancelled before review) except R2.7, narrowed to stray keys not in R#.# form; security findings F1 and F2 open; both completed by spec 0007; final security review pending
+**Status:** Implemented (commit ea83a37; R2.7 restored and security findings F1 and F2 closed by spec 0007 in 0bc48bb); final security review of run 20261204T025254Z-1f2192 covered both specs; issues #36 and #37 close when PR #44 merges
 
 ## 1. Summary
 

@@ -1,7 +1,7 @@
 # Tasks: controller fixes
 
 **Spec ID:** 0006
-**Status:** Implemented (commit ea83a37, run 20261203T231929Z-73000b cancelled before review) except R2.7, narrowed to stray keys not in R#.# form; security findings F1 and F2 open; both completed by spec 0007; final security review pending
+**Status:** Implemented (commit ea83a37; R2.7 restored and security findings F1 and F2 closed by spec 0007 in 0bc48bb); final security review of run 20261204T025254Z-1f2192 covered both specs; issues #36 and #37 close when PR #44 merges
 
 - [x] **T1** Write the failing tests for the controller and the worker prompt (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7 — landed in ea83a37; R2.4 tests did not require encoding (see 0007)
 
@@ -112,12 +112,12 @@
 
 ## Done criteria
 
-- [ ] Every R#.# verified by `npm test`, with every earlier test still green.
-- [ ] `security` reviewed the change: `lib/run-state.mjs`,
+- [x] Every R#.# verified by `npm test`, with every earlier test still green (411/411, with spec 0007).
+- [x] `security` reviewed the change (final review of run 20261204T025254Z-1f2192): `lib/run-state.mjs`,
   `lib/run-controller.mjs`, `lib/run-evidence.mjs` and
   `workflows/aria-execute.js` (impact rule `plugin-guard-code`), including
   that `previous_findings` in the prompt cannot widen the worker's
   territory.
 - [ ] Issues #36 and #37 closed by the pull request.
-- [ ] `Status:` updated in the three files (by the Lead at close-out).
+- [x] `Status:` updated in the three files (by the Lead at close-out).
 - [ ] The draft pull request marked ready for review.

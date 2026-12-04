@@ -1,9 +1,9 @@
 # Tasks: evidence keys, defect identity and quoted findings
 
 **Spec ID:** 0007
-**Status:** Draft
+**Status:** Implemented (run 20261204T025254Z-1f2192, commit 0bc48bb); every R#.# verified by npm test (411/411); final security review: Low only (S0007-F1: the escape regex in workflows/aria-execute.js holds raw U+2027, U+202A and U+FFFF; S0007-F2 and S0007-F3 belong to the accepted non-goal S0007-2, follow-up issues not yet filed)
 
-- [ ] **T1** Write the failing tests for stray keys, defect identity, encoded findings and released resources (`test`) → R1.1, R1.2, R1.3, R2.1, R2.2, R3.1
+- [x] **T1** Write the failing tests for stray keys, defect identity, encoded findings and released resources (`test`) → R1.1, R1.2, R1.3, R2.1, R2.2, R3.1 — landed in 525c1f6 and 0bc48bb; the line-terminator key holds a literal U+2028, not the escape the task asked for
 
   `test/run-evidence.test.mjs`: update the older case
   `requirements: ok needs evidence, and only the task's own count` to expect
@@ -70,7 +70,7 @@
     - node --check test/workflow-steps.test.mjs
   ```
 
-- [ ] **T2** Name every stray key and keep it out of the defect identity (`engine`) → R1.1, R1.2, R1.3, R3.1
+- [x] **T2** Name every stray key and keep it out of the defect identity (`engine`) → R1.1, R1.2, R1.3, R3.1 — landed in 0bc48bb; lib/run-state.mjs unchanged
 
   As in `design.md` §1. Never edit a test to make it pass: a red test
   outside `allowed_paths` is reported in `blocked_by`. The verification
@@ -88,7 +88,7 @@
     - node --test test/approval-flow.test.mjs test/brand.test.mjs test/cli.test.mjs test/config-schema.test.mjs test/config.test.mjs test/contracts.test.mjs test/e2e.test.mjs test/experience.test.mjs test/help-skill.test.mjs test/hooks-wiring.test.mjs test/impact.test.mjs test/init-cli.test.mjs test/loop.test.mjs test/manifests.test.mjs test/node-version.test.mjs test/prompt-hook.test.mjs test/push-gate.test.mjs test/question-hook.test.mjs test/run-cli.test.mjs test/run-evidence.test.mjs test/run-state.test.mjs test/setup-skill.test.mjs test/site-workflow.test.mjs test/spec-graph.test.mjs test/status-cli.test.mjs test/status.test.mjs test/templates.test.mjs test/tool-guard.test.mjs test/validate.test.mjs test/workflows.test.mjs
   ```
 
-- [ ] **T3** Quote previous findings JSON-encoded (`engine`) → R2.1, R2.2
+- [x] **T3** Quote previous findings JSON-encoded (`engine`) → R2.1, R2.2 — landed in 0bc48bb; escape regex written with raw characters (S0007-F1)
 
   As in `design.md` §1.
 
@@ -102,7 +102,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T4** Complete the CHANGELOG entries (`content`) → R1.3, R2.1
+- [x] **T4** Complete the CHANGELOG entries (`content`) → R1.3, R2.1 — landed in 0bc48bb
 
   In `## Unreleased`, `### Fixed`, extend 0006's evidence entry: the
   finding names every stray key, and changing the keys between attempts no
@@ -139,9 +139,9 @@
 
 ## Done criteria
 
-- [ ] Every R#.# verified by `npm test`, with every earlier test still green.
-- [ ] `security` reviewed the change (impact rule `plugin-guard-code`),
-  including that 0006's F1 and F2 are closed.
-- [ ] `Status:` updated in the three files of 0006 and 0007 (by the Lead at
+- [x] Every R#.# verified by `npm test`, with every earlier test still green (411/411).
+- [x] `security` reviewed the change (impact rule `plugin-guard-code`),
+  including that 0006's F1 and F2 are closed (run 20261204T025254Z-1f2192, Low only).
+- [x] `Status:` updated in the three files of 0006 and 0007 (by the Lead at
   close-out).
 - [ ] Pull request #44 marked ready for review.
