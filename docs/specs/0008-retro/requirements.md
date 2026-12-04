@@ -1,7 +1,7 @@
 # Requirements: retro
 
 **Spec ID:** 0008
-**Status:** Draft
+**Status:** Implemented (run 20261204T143223Z-78b368, commit 272e517); every R#.# verified by npm test (450/450); manual retro on run 20261204T023716Z-8c812a done from the repo's skill (the installed plugin 0.1.0 has no retro skill yet): 3 proposals kept, drafted as spec 0009; final security review: Low only, tracked in issues #52 to #54
 
 ## 1. Summary
 

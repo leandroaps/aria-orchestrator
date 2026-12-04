@@ -1,9 +1,9 @@
 # Tasks: retro
 
 **Spec ID:** 0008
-**Status:** Draft
+**Status:** Implemented (run 20261204T143223Z-78b368, commit 272e517); every R#.# verified by npm test (450/450); manual retro on run 20261204T023716Z-8c812a done from the repo's skill (the installed plugin 0.1.0 has no retro skill yet): 3 proposals kept, drafted as spec 0009; final security review: Low only, tracked in issues #52 to #54
 
-- [ ] **T1** Write the failing tests for `aria retro` and the `retro` skill (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R1.10, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R2.20, R2.21, R2.22, R3.1
+- [x] **T1** Write the failing tests for `aria retro` and the `retro` skill (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R1.10, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R2.20, R2.21, R2.22, R3.1 — tests landed in 7eccd28 (run 20261204T134832Z-762744); re-verified with no change in run 20261204T143223Z-78b368
 
   No static fixtures: `.aria/` is git-ignored at any depth, so they would
   be missing from the verification snapshot. `test/retro-cli.test.mjs`
@@ -36,7 +36,7 @@
     - node --check test/retro-skill.test.mjs
   ```
 
-- [ ] **T2** Add `aria retro` and the `retro` model-policy entry (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R1.10
+- [x] **T2** Add `aria retro` and the `retro` model-policy entry (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R1.10 — landed in 51f22d9 (run 762744, attempt 2: attempt 1 refused for evidence keys only); re-verified in run 78b368
 
   As in `design.md` §1.
 
@@ -55,7 +55,7 @@
     - node --test test/retro-cli.test.mjs test/cli.test.mjs
   ```
 
-- [ ] **T3** Write the `retro` skill, its line in the `help` skill, README line, CHANGELOG entry and notice (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R2.20, R2.21, R2.22, R3.1
+- [x] **T3** Write the `retro` skill, its line in the `help` skill, README line, CHANGELOG entry and notice (`content`) → R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R2.13, R2.14, R2.15, R2.16, R2.17, R2.18, R2.19, R2.20, R2.21, R2.22, R3.1 — landed in 272e517 (run 78b368); two earlier attempts in run 762744 found the help-skill plan defects that T4 and the help line fix
 
   As in `design.md` §1. Adapt the method of Matt Pocock's `retro`
   (mattpocock-skills 1.3.1, MIT), not its text, and credit it in
@@ -79,7 +79,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T4** Add `retro` to the Review group the help test expects (`test`) → R2.1
+- [x] **T4** Add `retro` to the Review group the help test expects (`test`) → R2.1 — landed in c5757ff (run 762744); re-verified in run 78b368
 
   `test/help-skill.test.mjs` hard-codes the skills of each help group in
   `GROUPS`; add `retro` to `Review`. Found by T3 attempt 2 of run
@@ -125,7 +125,7 @@
 
 ## Done criteria
 
-- [ ] Every R#.# verified by `npm test` or the manual check above.
-- [ ] `security` reviewed the change (impact rule `plugin-guard-code`).
-- [ ] `Status:` updated in the three files (by the Lead at close-out).
+- [x] Every R#.# verified by `npm test` (450/450) or the manual check above (retro on run 20261204T023716Z-8c812a, recorded in PR #51).
+- [x] `security` reviewed the change (impact rule `plugin-guard-code`): two pre-dispatch rounds and the final review of run 20261204T143223Z-78b368, Low only (#52 to #54).
+- [x] `Status:` updated in the three files (by the Lead at close-out).
 - [ ] The draft pull request marked ready for review.
