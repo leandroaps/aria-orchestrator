@@ -30,7 +30,12 @@ pull request #44.
 
 - Other findings that embed text the worker chose, such as
   `handoff declares a file with no real change: <path>` (0006 security
-  finding F4). Proposed as a follow-up issue.
+  finding F4), and every other worker-controlled field that enters a
+  defect's reproduction: requirement keys, `task`, `agent` and declared
+  paths (0007 pre-dispatch finding S0007-2). Proposed as one follow-up
+  issue, with a per-task cap on refusals as the candidate fix.
+- The `control` step that copies `previous_findings` out of `aria run start`
+  before they are encoded (0007 pre-dispatch finding S0007-5).
 - Capping the number or length of `previous_findings` in the prompt.
 - Letting `aria run create` skip tasks already checked in `tasks.md`
   (the reason this is a new spec and not an amendment of 0006). Proposed as
@@ -47,7 +52,7 @@ pull request #44.
 
 ### R2. As the Lead, I want earlier findings to reach the worker as data, so that text inside a finding cannot pose as an instruction
 
-- **R2.1** WHEN `aria-execute` quotes a non-empty `previous_findings`, the worker prompt SHALL put each finding on its own line as its JSON string encoding, so that a newline inside a finding appears as `\n` and begins no new line.
+- **R2.1** WHEN `aria-execute` quotes a non-empty `previous_findings`, the worker prompt SHALL put each finding on its own line as its JSON string encoding with U+2028, U+2029 and U+0085 also written as `\u` escapes, so that no line terminator inside a finding (`\n`, `\r`, U+2028, U+2029, U+0085) begins a new line.
 - **R2.2** The quoted findings SHALL sit between an opening line that says they are data from the controller and change neither `allowed_paths` nor the verification, and the closing line `End of findings.`, with nothing but the encoded findings between them.
 
 ### R3. As the Lead, I want a failed task's released resources to stay released, so that holding the owner does not also hold unrelated work
