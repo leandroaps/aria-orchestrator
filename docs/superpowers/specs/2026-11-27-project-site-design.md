@@ -1,7 +1,9 @@
 # Project site at aria-orchestrator.dev — design
 
 Date: 2026-11-27
-Status: Approved by the owner, 2026-11-27; Revision 1 the same day
+Status: Approved by the owner, 2026-11-27; Revision 1 the same day;
+Revision 2 (multi-page site) approved by the owner, 2026-12-04, after a
+local preview
 
 ## Intent
 
@@ -267,3 +269,233 @@ script tag" to:
 
 TypeScript or not; prerender mechanics; component split; exact CSS; how the
 `www` redirect is configured; build-time cache of the GitHub response.
+
+## Revision 2 — a small docs site (2026-12-04)
+
+### Intent
+
+The single page says what ARIA is and how to install it, but not what is
+inside it or the method behind it. A developer who lands on
+aria-orchestrator.dev should leave knowing:
+
+- why ARIA exists and how it was made;
+- what the Agentic SDLC method is and which part of ARIA enforces each
+  step;
+- how to set it up in their repository;
+- every skill, agent, hook and workflow it ships, and what each one does.
+
+The model the owner pointed at is the AI Hero layout
+(aihero.dev/skills and its guide pages): a left sidebar of pages, a calm
+reading column, a grid of numbered cards leading into the pages, skills
+grouped by purpose.
+
+This revision **replaces the non-goal "More than one page: no docs site"**.
+The other non-goals and every anti-goal still hold.
+
+### Goals
+
+- Four pages under one layout with a left sidebar:
+  - **Overview** `/` — what ARIA is, why and how it was made, how a run
+    flows, cards into the other pages, the releases;
+  - **Agentic SDLC** `/agentic-sdlc/` — the method;
+  - **Setup** `/setup/` — requirements, install, `/setup` and
+    `aria.config.json`, first steps;
+  - **Skills** `/skills/` — the skills, agents, hooks and workflows.
+- The Skills page is generated from the plugin's own files at build time,
+  so it can never list something the plugin does not ship or miss
+  something it does.
+- Long-form text is written in Markdown, not JSX.
+
+### Non-goals
+
+- Translating the new pages. **English only (owner's decision).** The
+  Overview keeps its Brazilian Portuguese and Spanish versions; the other
+  pages exist only in English.
+- A page per skill. One Skills page with an anchor per entry (my call: the
+  descriptions are one paragraph each; a page per skill would be thin).
+- Search, a blog, a newsletter, client-side navigation.
+- Moving the README's reference material (CLI, configuration keys) to the
+  site. The site explains; the README stays the reference and is linked.
+
+### Anti-goals (a failure even if it works)
+
+- The Skills page shows a skill, agent, hook or workflow that the
+  repository does not ship, or omits one that it does.
+- Any page ships a JavaScript bundle or a request to a third party. The
+  only script stays the inline theme script of Revision 1.
+- The plugin's root `package.json` gains a dependency.
+- The methodology page claims an enforcement the code does not perform.
+  Each claim names the hook, command or check that enforces it.
+
+### Approaches considered
+
+- **A. Keep the current React + Vite prerender; add a shared layout and
+  write the long pages in Markdown, rendered at build time with `marked`.
+  Chosen by the owner.** One new dev dependency in `site/` only; the
+  brand, the tests and the deploy carry over.
+- **B. Same pipeline, pages written as JSX.** No new dependency, but long
+  prose in JSX is awkward to write and review.
+- **C. A docs framework (Astro Starlight, VitePress).** Sidebar and search
+  for free, but a rewrite of the site, its brand, its three-language
+  Overview and its tests, and framework JavaScript in the browser.
+
+### Design
+
+#### Layout
+
+- One `Layout` component wraps every page: the sidebar, the existing
+  controls (language and theme), the main column and the footer of
+  Revision 1.
+- **Sidebar** (wide screens): the ARIA mark and wordmark, then the four
+  pages in order. The current page has `aria-current="page"`. Under the
+  current page, its `##` headings are listed as anchors (the AI Hero
+  "Overview, 1, 2, 3…" pattern).
+- **Narrow screens:** the sidebar becomes a block at the top of the page
+  with the four links in a row; the heading anchors are hidden. No
+  JavaScript: CSS only.
+- **Page head** (every page but Overview): a small mono label ("Guide",
+  "Reference"), the page title, a one-line lede, and an "Edit on GitHub"
+  link to the page's source.
+- Brand unchanged: Midnight, Snow, Violet, Inter and JetBrains Mono with
+  system fallbacks, both themes, modest headings, no decoration.
+
+#### Pages
+
+**Overview `/`** (and `/pt-br/`, `/es/`, translated as today)
+
+1. Signature (unchanged).
+2. **Why ARIA** — from the README's "Why another skills pack": skill packs
+   teach an agent how to work; ARIA also enforces the process with code
+   (the five bullets).
+3. **How it was made** — extracted from the orchestrator that runs
+   bernardo-pet, validated on six real specs, and since then built with
+   itself: each spec in `docs/specs/` ran through ARIA's own plan,
+   approval and acceptance. Links to the plan and the validation reports.
+4. How it works — the five steps, unchanged.
+5. **Cards** — a grid of three numbered cards (01 Agentic SDLC, 02 Setup,
+   03 Skills), each with a one-line summary, linking to the page.
+6. Install — only the two commands and "Full setup →" to `/setup/`.
+7. Releases (unchanged).
+
+Sections 2, 3 and 5 are new locale strings in all three languages (they
+are short; the long text lives on the English pages).
+
+**Agentic SDLC `/agentic-sdlc/`** — `site/content/agentic-sdlc.md`:
+
+- The problem: an agent that says "done" is a claim, not evidence; a
+  process written only as advice is skipped under pressure.
+- The lifecycle, intent → spec → plan → owner approval → dispatch →
+  evidence-based acceptance → review → pull request, with merge and deploy
+  outside ARIA's authority. Drawn as a static diagram (inline SVG or
+  HTML/CSS, no script).
+- The principles, each with what enforces it:
+  - specs with numbered EARS acceptance criteria and owned tasks
+    (`spec`, `aria validate`);
+  - approval by a human click bound to the plan digest, never typed text
+    (`question-hook`, `prompt-hook`, the run controller's approval step);
+  - territory: each agent writes only its paths (`tool-guard`);
+  - acceptance on the observed change, not the agent's report
+    (`aria run accept`);
+  - the cheapest model that does the step well (`model-policy`,
+    `aria validate contracts`);
+  - gates before push (`push-gate`, `aria gate`);
+  - every closed run feeds a retro that proposes new checks (`retro`).
+- Each principle links to its entries on the Skills page.
+
+**Setup `/setup/`** — `site/content/setup.md` plus generated parts:
+
+- Requirements (Claude Code, Node.js 24, git, `gh`).
+- Install: the two commands, pinned to the latest release as today
+  (generated, the same `installCommands` function).
+- `/aria-orchestrator:setup`: what it proposes, that it writes
+  `aria.config.json` only after the owner confirms, and a short annotated
+  example of the file. Link to the README's Configuration section for
+  every key.
+- First steps: setup → spec → orchestrate, and `/help`.
+- What enforcement needs: Claude Code hooks; other agents reading
+  `AGENTS.md` get the skills as guidance only.
+
+**Skills `/skills/`** — a short intro from `site/content/skills.md`, then
+four generated sections:
+
+- **Skills**, grouped exactly as `skills/help/SKILL.md` groups them
+  (Start, Review, Engineering, Help), in its order. Each entry: the slash
+  command, the help line as a summary, the `description` from the skill's
+  frontmatter, its effort, and a link to its `SKILL.md` on GitHub.
+- **Agents**, from `agents/*.md`: name, model and effort, description,
+  read-only or not (from `tools`), link to the file.
+- **Hooks**, from `hooks/hooks.json`: each script with the events and
+  matchers it runs on. The one-line "Does" text for each script is written
+  in `site/content/hooks.json` (hooks.json carries no description); see
+  Tests for how it is kept complete.
+- **Workflows**, from `workflows/*.js`: `meta.name` and
+  `meta.description`, read by a pattern match on the source (the scripts
+  are not importable outside the workflow runtime).
+
+#### Data and build
+
+- `site/src/plugin.mjs` (build time, Node) reads the files above. The
+  frontmatter parser handles what the repository uses (`key: value` and
+  folded `key: >` blocks); a YAML dependency is the builder's call.
+- The build **fails** when a skill directory has no `description`, a skill
+  is missing from the help groups or the help names one that does not
+  exist, an agent lacks `description` or `model`, a hook script has no
+  "Does" text, or a workflow has no `meta.description`.
+- `site/src/content.mjs` renders `site/content/*.md` with `marked` (pinned
+  exact version, dev dependency of `site/`). Headings get stable ids for
+  the sidebar anchors. Raw HTML in the Markdown is allowed (the content is
+  the project's own) but the dist test still forbids any `<script>` beyond
+  the theme script.
+- `scripts/build.mjs` writes `index.html` for `/`, `/pt-br/`, `/es/`,
+  `/agentic-sdlc/`, `/setup/` and `/skills/`.
+- Each page has its own `<title>` ("Skills — ARIA"), description,
+  canonical URL and Open Graph tags. Only the Overview carries the
+  `hreflang` alternates; the English-only pages declare `lang="en-US"`.
+- The language switcher stays on every page; on an English-only page, PT
+  and ES lead to the translated Overview.
+- The sidebar labels are locale strings; on the translated Overview they
+  read in that language and the three English-only links say so
+  ("Skills (English)", "Skills (inglés)").
+
+#### Deploy
+
+- `site.yml` and the CI job also trigger on `skills/**`, `agents/**`,
+  `hooks/**` and `workflows/**`, since the Skills page reads them. Without
+  this, a new skill would not reach the site until an unrelated change.
+- The Worker is unchanged; the static assets serve `/setup/` from
+  `setup/index.html`.
+
+#### Tests (`site/`)
+
+- Every page exists in `dist/`, has the sidebar with all four links and
+  exactly one `aria-current="page"`.
+- The Skills page lists every directory in `skills/`, every file in
+  `agents/`, every script in `hooks/hooks.json` and every file in
+  `workflows/`, and nothing else (counted from the repository, not from a
+  fixture).
+- The build fails (tested with fixtures) for each missing-description case
+  above.
+- `site/content/hooks.json` has an entry for every hook script and no
+  extra ones.
+- The Markdown pages render their headings with ids, and the sidebar
+  anchors match them.
+- The existing guarantees still hold on every page: one inline script, no
+  `src`, no third-party URL; locale key parity for the Overview strings.
+
+### Calls made in this revision (the owner can change any of them)
+
+- One Skills page with anchors rather than a page per skill.
+- Releases stay a section of the Overview rather than a page of their own.
+- The Overview keeps a short install block that links to Setup.
+- The skill groups come from `skills/help/SKILL.md`, so the help command
+  and the site always group skills the same way.
+- Hook descriptions live in `site/content/hooks.json`, kept complete by a
+  test.
+- The new text (Why, How it was made, Agentic SDLC, Setup, Skills intro)
+  is drafted by Claude from the README, `docs/plan/` and
+  `docs/validation/`; the owner edits it in the pull request before merge.
+
+### Left to the builder
+
+Component split; exact CSS and breakpoint; the diagram's technique; the
+frontmatter parser or a YAML dependency; how heading ids are generated.

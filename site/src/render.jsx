@@ -5,10 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import enUS from "./locales/en-US.json";
 import esES from "./locales/es-ES.json";
 import ptBR from "./locales/pt-BR.json";
-import { Page } from "./Page.jsx";
+import { overviewHeadings, Page, PAGES, SKILLS_HEADINGS } from "./Page.jsx";
 import css from "./styles.css?raw";
 import themeScript from "./theme.js?raw";
 
+export { PAGES };
 export const ORIGIN = "https://aria-orchestrator.dev";
 
 export const LOCALES = [
@@ -25,29 +26,34 @@ function tokenStyles(tokens) {
 	return `:root { ${vars.join(" ")} }\n${css}`;
 }
 
-function Head({ current, t, tokens }) {
-	const url = `${ORIGIN}${current.path}`;
+function Head({ current, page, t, tokens }) {
+	const overview = page.id === "overview";
+	const url = `${ORIGIN}${overview ? current.path : page.path}`;
+	const title = overview ? TITLE : `${page.title} — ARIA`;
+	const description = overview ? t.description : page.lede;
 	return (
 		<head>
 			<meta charSet="utf-8" />
 			<meta name="viewport" content="width=device-width, initial-scale=1" />
-			<title>{TITLE}</title>
-			<meta name="description" content={t.description} />
+			<title>{title}</title>
+			<meta name="description" content={description} />
 			<meta name="theme-color" content={tokens.midnight} media="(prefers-color-scheme: dark)" />
 			<meta name="theme-color" content={tokens.snow} media="(prefers-color-scheme: light)" />
 			<link rel="canonical" href={url} />
-			{LOCALES.map(({ code, path }) => (
-				<link key={code} rel="alternate" hrefLang={code} href={`${ORIGIN}${path}`} />
-			))}
-			<link rel="alternate" hrefLang="x-default" href={`${ORIGIN}/`} />
+			{overview
+				? LOCALES.map(({ code, path }) => (
+						<link key={code} rel="alternate" hrefLang={code} href={`${ORIGIN}${path}`} />
+					))
+				: null}
+			{overview ? <link rel="alternate" hrefLang="x-default" href={`${ORIGIN}/`} /> : null}
 			<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 			<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
 			<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 			<link rel="manifest" href="/site.webmanifest" />
 			<meta property="og:type" content="website" />
 			<meta property="og:url" content={url} />
-			<meta property="og:title" content={TITLE} />
-			<meta property="og:description" content={t.description} />
+			<meta property="og:title" content={title} />
+			<meta property="og:description" content={description} />
 			<meta property="og:locale" content={current.og} />
 			<meta property="og:image" content={`${ORIGIN}/og-image.png`} />
 			<meta property="og:image:width" content="1200" />
@@ -60,15 +66,30 @@ function Head({ current, t, tokens }) {
 	);
 }
 
-export function render({ locale, releases, tokens }) {
-	const current = LOCALES.find((entry) => entry.code === locale);
+// page: an entry of PAGES (default: the Overview). The English-only pages
+// render in en-US whatever locale is asked.
+export function render({ locale, releases, tokens, page = PAGES[0], content, plugin }) {
+	const lang = page.id === "overview" ? locale : "en-US";
+	const current = LOCALES.find((entry) => entry.code === lang);
 	if (!current) throw new Error(`unknown locale "${locale}"`);
-	const t = STRINGS[locale];
+	const t = STRINGS[lang];
+	const headings =
+		page.id === "overview" ? overviewHeadings(t) : page.id === "skills" ? SKILLS_HEADINGS : content.headings;
 	const markup = renderToStaticMarkup(
-		<html lang={locale}>
-			<Head current={current} t={t} tokens={tokens} />
+		<html lang={lang}>
+			<Head current={current} page={page} t={t} tokens={tokens} />
 			<body>
-				<Page locale={locale} locales={LOCALES} t={t} releases={releases} />
+				<Page
+					page={page}
+					locale={lang}
+					locales={LOCALES}
+					t={t}
+					releases={releases}
+					content={content}
+					plugin={plugin}
+					headings={headings}
+					overviewPath={current.path}
+				/>
 			</body>
 		</html>,
 	);

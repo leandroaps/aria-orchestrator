@@ -2,13 +2,19 @@ name: site
 
 # Builds the project page (site/) and deploys it to Cloudflare Workers at
 # aria-orchestrator.dev. Releases are read from the GitHub API during the
-# build, so publishing a release redeploys the page.
+# build, so publishing a release redeploys the page. The Skills page is
+# generated from skills/, agents/, hooks/ and workflows/, so a change there
+# redeploys it too.
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
       - "assets/brand/**"
+      - "skills/**"
+      - "agents/**"
+      - "hooks/**"
+      - "workflows/**"
       - ".github/workflows/site.yml"
   release:
     types: [published]

@@ -51,14 +51,10 @@ test("with a release, the marketplace command is pinned to its tag", () => {
 	assert.ok(install.includes("Pinned to the latest release, v0.1.0."));
 });
 
-test("install lists the requirements and the first steps, in order", () => {
+test("install on the Overview: the two commands, then a link to the full setup", () => {
 	const install = section(page({ releases: [RELEASE] }), "install");
-	assert.ok(install.includes("Requires Claude Code, Node.js 24 and git."));
-	const steps = ["/aria-orchestrator:setup", "/aria-orchestrator:spec", "/aria-orchestrator:orchestrate &lt;spec&gt;", "/aria-orchestrator:help"].map((text) =>
-		install.indexOf(`<code>${text}</code>`),
-	);
-	assert.ok(steps.every((index) => index > install.indexOf("<pre>")), "after the commands");
-	assert.deepEqual([...steps].sort((x, y) => x - y), steps);
+	assert.ok(install.includes("/plugin install aria-orchestrator@aria"));
+	assert.ok(install.indexOf('href="/setup/"') > install.indexOf("<pre>"));
 });
 
 test("how it works: five named steps, translated", () => {
