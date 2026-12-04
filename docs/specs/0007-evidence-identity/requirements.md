@@ -34,6 +34,9 @@ pull request #44.
   defect's reproduction: requirement keys, `task`, `agent` and declared
   paths (0007 pre-dispatch finding S0007-2). Proposed as one follow-up
   issue, with a per-task cap on refusals as the candidate fix.
+- Worker-written handoff text quoted into the `controller` agent's prompt
+  at the accept step, which the R2.1 escapes do not cover (0007
+  pre-dispatch finding S0007-8). Proposed as a follow-up issue.
 - The `control` step that copies `previous_findings` out of `aria run start`
   before they are encoded (0007 pre-dispatch finding S0007-5).
 - Capping the number or length of `previous_findings` in the prompt.
@@ -47,7 +50,7 @@ pull request #44.
 ### R1. As the Lead, I want a worker's evidence keys to be named and never to reset the attempt count, so that a repeated evidence mistake reaches a human decision after three attempts
 
 - **R1.1** IF a handoff marks an R#.# as `ok` with no `evidence` entry for it, and `evidence` has keys that are not requirements of the task, THEN `aria run accept` SHALL name every such key in the finding for that R#.#, including keys in R#.# form that belong to another task.
-- **R1.2** WHEN two refused attempts of a task have findings that differ only in the evidence keys named under R1.1, `aria run accept` SHALL record both as the same defect, with the same `defect_key`.
+- **R1.2** WHEN two refused attempts of a task have findings that differ only in the evidence keys named under R1.1, `aria run accept` SHALL record both as the same defect, with the same `defect_key` and the same category, whatever text the keys contain.
 - **R1.3** IF a task is refused three times for an `ok` without evidence, each time with different stray evidence keys, THEN the third `aria run accept` SHALL return the routing decision `blocked`.
 
 ### R2. As the Lead, I want earlier findings to reach the worker as data, so that text inside a finding cannot pose as an instruction

@@ -23,7 +23,10 @@ each finding, the suffix that starts at ` (evidence keys not in ` and runs
 to the end of the finding. The marker is cut at its first occurrence, so a
 key containing `)` cannot keep part of the suffix in the identity. The
 finding stored in the task state and returned in `previous_findings` keeps
-the suffix: only the identity loses it. With the identity stable, the
+the suffix: only the identity loses it. The category is computed from the
+same cut finding (`categorize` runs after the cut), so a stray key whose
+text matches another category's pattern, such as
+`outside the allowed_paths`, cannot change the category either. With the identity stable, the
 existing count in `recordDefect` blocks the third refusal (R1.3).
 
 ### Findings encoded in the prompt (R2.1, R2.2)
