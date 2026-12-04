@@ -58,12 +58,13 @@ in the roadmap.
 
 ### R1. As the Lead, I want one read-only command that collects what a run got wrong, so that the retro works from recorded evidence and not from memory
 
-- **R1.1** WHEN `aria retro <run-id> --json` runs on an existing run, it SHALL output every defect in that run's `defects.json` with its task, owner, category, requirement, number of attempts and the findings the task state recorded for it.
+- **R1.1** WHEN `aria retro <run-id> --json` runs on an existing run, it SHALL output every defect in that run's `defects.json` with its task, owner, category, requirement, number of attempts, and the last findings recorded in that task's state.
 - **R1.2** WHEN `aria retro <run-id> --json` runs, it SHALL list every task accepted after more than one attempt, with its attempt count.
 - **R1.3** WHEN `aria retro <run-id> --json` runs, it SHALL list every task the run left in state `failed`, `unknown` or `blocked`, and the run's own final state.
 - **R1.4** IF the run id does not exist, THEN `aria retro` SHALL exit non-zero with an error naming the id and SHALL print no report.
 - **R1.5** `aria retro` SHALL NOT write, create or delete any file, inside or outside `.aria/`.
-- **R1.6** WHEN `aria retro <run-id>` runs without `--json`, it SHALL print the same content as a readable report in the config's locale.
+- **R1.6** WHEN `aria retro <run-id>` runs without `--json`, it SHALL print the same content as a readable report in English, as `aria status` does.
+- **R1.7** `aria retro` SHALL take a run's tasks from the task states recorded in that run, so a spec edited or removed after the run does not change the report.
 
 ### R2. As the owner, I want each recurring defect turned into a proposed check, so that the mistake cannot happen the same way twice
 
@@ -73,7 +74,7 @@ in the roadmap.
 - **R2.4** Every proposal SHALL cite its evidence: a defect by run id, task and defect key or finding; an owner note by its number; a session-log moment by file and line; or a review comment by its URL.
 - **R2.5** The `retro` skill SHALL present the proposals to the owner and SHALL write nothing until the owner chooses which ones to keep, using `AskUserQuestion`.
 - **R2.6** WHEN the owner keeps at least one proposal, the `retro` skill SHALL turn them into one draft spec with the `spec` skill (`Status: Draft`), and SHALL NOT edit code, configuration, hooks, skills or agents itself.
-- **R2.7** IF the run is not in a terminal state (`ready_for_review`, `cancelled`, closed), THEN the `retro` skill SHALL stop and say the run is still open.
+- **R2.7** IF the run is not in a terminal state (`ready_for_review`, `failed` or `cancelled`), THEN the `retro` skill SHALL stop and say the run is still open.
 - **R2.8** Before proposing, the `retro` skill SHALL ask the owner for moments the run's records missed, and SHALL use each answer as a numbered owner note.
 - **R2.9** The `retro` skill SHALL read as evidence the Lead's session log: the current session by default, or the log file the owner names.
 - **R2.10** WHERE the spec's pull request has review comments, the `retro` skill SHALL read them, read-only, as evidence.
@@ -104,6 +105,12 @@ in the roadmap.
   searches it (refusals, denied tools, failed commands, retries) instead of
   reading it whole.
 - Review comments are read with `gh`, read-only.
+- The existing task-state reader (`readTaskState` in
+  `lib/run-controller.mjs`) creates the run's `tasks/` directory, and
+  `planContract` reads the spec's current `tasks.md`. Neither fits R1.5
+  and R1.7.
+- CLI reports are English only; `locales/` holds only the approval
+  question.
 
 ## 6. Open questions
 

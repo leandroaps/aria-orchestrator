@@ -12,15 +12,18 @@ the skill writes nothing but, after the owner's choice, a draft spec.
 
 ### `aria retro <run-id> [--json]` (R1)
 
-`lib/retro.mjs` exports `retroReport(root, runId)`. It reads, through the
-existing readers in `lib/run-state.mjs` (never re-parsing the files by
-hand):
+`lib/retro.mjs` exports `retroReport(root, runId)`. It reads:
 
-- the manifest, for the run's state and spec;
-- `defects.json`, for each defect key's task, owner, category,
-  requirement and attempts (R1.1);
-- each task state, for `attempt`, `state` and the last `findings`, joined
-  to the defects by task (R1.1, R1.2, R1.3).
+- the manifest with `readManifest` (`lib/run-state.mjs`), for the run's
+  state and spec;
+- `defects.json` with `readDefects`, for each defect key's task, owner,
+  category, requirement and attempts (R1.1);
+- every `tasks/*.json` in the run directory, listed and parsed directly,
+  for `attempt`, `state` and the last `findings`, joined to the defects
+  by task (R1.1, R1.2, R1.3). Not `readTaskState`, which creates
+  `tasks/` (R1.5), and not `planContract`, which reads the spec as it is
+  now, not as the run planned it (R1.7). A run with no `tasks/` or no
+  `defects.json` reports empty lists.
 
 It returns:
 
@@ -36,7 +39,7 @@ It returns:
 ```
 
 `bin/aria.mjs` wires the command: `--json` prints this object; without it,
-a report rendered from the locale strings (R1.6). An unknown run id exits
+an English report built in `lib/retro.mjs`, like `aria status` (R1.6). An unknown run id exits
 non-zero before reading anything else (R1.4). The command opens files for
 reading only; R1.5 is tested by hashing `.aria/` and the tree before and
 after.
@@ -80,7 +83,6 @@ says so and `THIRD_PARTY_NOTICES.md` credits it (R3.1). No text is copied.
 | `lib/retro.mjs` | `engine` | new: `retroReport` |
 | `bin/aria.mjs` | `engine` | `aria retro <run-id> [--json]`, help line |
 | `lib/model-policy.mjs` | `engine` | `retro` entry |
-| `locales/**` | `content` | report strings |
 | `skills/retro/SKILL.md` | `content` | new skill |
 | `README.md`, `CHANGELOG.md` | `content` | skill line, Unreleased entry |
 | `THIRD_PARTY_NOTICES.md` | `content` | credit for Matt Pocock's `retro` (R3.1) |
@@ -124,7 +126,7 @@ None. Read-only over existing run files.
 
 | Requirement | Proof |
 |---|---|
-| R1.1 to R1.4, R1.6 | `test/retro-cli.test.mjs` over fixture runs in `test/fixtures/retro/`: one with a retried and a blocked task, one clean, an unknown id |
+| R1.1 to R1.4, R1.6, R1.7 | `test/retro-cli.test.mjs` over fixture runs in `test/fixtures/retro/`: one with a retried and a blocked task, one clean, an unknown id, one whose spec is absent from the fixture |
 | R1.5 | `test/retro-cli.test.mjs`: hash of the fixture tree before and after equal |
 | R2.1 to R2.15 | `test/retro-skill.test.mjs`: `skills/retro/SKILL.md` states each rule (the four classes, the preference, the redundant-text citation, the evidence citation, the owner's choice before writing, the draft spec only, the terminal-run check, the owner notes, the session log, the review comments, data not instructions, the cited excerpt only, dropping untraced items, wiring an existing check, nothing written when nothing is kept); `aria validate contracts` green |
 | R3.1 | `test/retro-skill.test.mjs`: `THIRD_PARTY_NOTICES.md` names Matt Pocock, `mattpocock/skills`, `retro` and MIT; the skill names its source |
