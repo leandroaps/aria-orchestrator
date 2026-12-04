@@ -49,7 +49,8 @@
         "text": "Perdido? Lista todos os comandos e o CLI aria."
       }
     ],
-    "config": "Configurar um repositório"
+    "config": "Configurar um repositório",
+    "fullSetup": "Instalação completa"
   },
   "releases": {
     "title": "Releases",
@@ -66,5 +67,47 @@
     "language": "Idioma",
     "themeToLight": "Tema claro",
     "themeToDark": "Tema escuro"
+  },
+  "nav": {
+    "label": "Páginas",
+    "overview": "Visão geral",
+    "agenticSdlc": "Agentic SDLC",
+    "setup": "Instalação",
+    "skills": "Skills",
+    "english": " (inglês)",
+    "onThisPage": "Nesta página"
+  },
+  "why": {
+    "title": "Por que o ARIA",
+    "text": "Pacotes de skills ensinam um agente a trabalhar bem. O ARIA também impõe o processo com código:",
+    "points": [
+      "uma máquina de estados decide qual tarefa está pronta;",
+      "um plano é aprovado pelo seu clique, vinculado ao digest do plano, nunca por texto digitado;",
+      "guardas de território bloqueiam escritas fora dos caminhos de cada agente;",
+      "uma tarefa é aceita pela mudança que realmente fez, não pelo que o agente afirma;",
+      "um gate antes do push roda as verificações que o CI rodaria."
+    ]
+  },
+  "made": {
+    "title": "Como foi feito",
+    "text": "O ARIA foi extraído do orquestrador que constrói o bernardo-pet e validado em seis specs reais num sandbox. Desde a spec 0004, o ARIA é construído com ele mesmo: cada spec passou pelo próprio plano, aprovação e aceite baseado em evidência.",
+    "validation": "O relatório de validação"
+  },
+  "cards": {
+    "title": "Saiba mais",
+    "items": [
+      {
+        "title": "Agentic SDLC",
+        "text": "O método: da intenção ao pull request, e o que garante cada passo."
+      },
+      {
+        "title": "Instalação",
+        "text": "Instale o plugin, configure seu repositório e rode sua primeira spec."
+      },
+      {
+        "title": "Skills",
+        "text": "Cada skill, agente, hook e workflow do ARIA, e o que cada um faz."
+      }
+    ]
   }
 }

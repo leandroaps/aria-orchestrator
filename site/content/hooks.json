@@ -1,0 +1,6 @@
+{
+  "question-hook.mjs": "Records the owner's click on the approval question, the only way a plan is approved. Denies a question that arrives with its answers already filled in.",
+  "prompt-hook.mjs": "A typed \"approve <prefix>\" approves nothing. It is logged, so the run controller can say why the plan is still unapproved.",
+  "tool-guard.mjs": "Keeps the approval registry and .git out of reach, keeps subagents out of run state and, during a task, limits each agent to the paths it owns; read-only agents only read. On Stop, asks once to accept or fail a running task.",
+  "push-gate.mjs": "Before a branch is pushed, runs aria gate on the pushed worktree: the config, the changed specs and their graphs, the required reviewers."
+}

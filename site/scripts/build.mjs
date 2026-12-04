@@ -1,16 +1,19 @@
-// Turns the SSR bundle into the static site in dist/: one index.html per
-// language, plus the files in public/. Runs after `vite build --ssr`.
+// Turns the SSR bundle into the static site in dist/: the Overview once per
+// language, the English-only pages, and the files in public/. Runs after
+// `vite build --ssr`.
 
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadContent } from "../src/content.mjs";
 import { fetchReleases, loadTokens } from "../src/data.mjs";
+import { loadPlugin } from "../src/plugin.mjs";
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const REPO_ROOT = join(SITE, "..");
 const DIST = join(SITE, "dist");
 
-const { LOCALES, render } = await import(join(SITE, "dist-ssr", "render.js"));
+const { LOCALES, PAGES, render } = await import(join(SITE, "dist-ssr", "render.js"));
 
 const tokens = loadTokens(join(REPO_ROOT, "assets", "brand", "brand-tokens.json"));
 const releases = await fetchReleases({
@@ -22,9 +25,20 @@ const releases = await fetchReleases({
 
 rmSync(DIST, { recursive: true, force: true });
 cpSync(join(SITE, "public"), DIST, { recursive: true });
-for (const { code, path } of LOCALES) {
+const CONTENT = join(SITE, "content");
+const plugin = loadPlugin(REPO_ROOT, JSON.parse(readFileSync(join(CONTENT, "hooks.json"), "utf8")));
+
+const write = (path, html) => {
 	const file = join(DIST, path, "index.html");
 	mkdirSync(dirname(file), { recursive: true });
-	writeFileSync(file, render({ locale: code, releases, tokens }));
+	writeFileSync(file, html);
+};
+for (const { code, path } of LOCALES) write(path, render({ locale: code, releases, tokens }));
+const docs = PAGES.filter((page) => page.path);
+for (const page of docs) {
+	const content = loadContent(CONTENT, page.id);
+	write(page.path, render({ locale: "en-US", releases, tokens, page, content, plugin }));
 }
-console.log(`Built ${LOCALES.length} pages with ${releases.length} release(s) into dist/.`);
+console.log(
+	`Built ${LOCALES.length + docs.length} pages with ${releases.length} release(s) into dist/.`,
+);
