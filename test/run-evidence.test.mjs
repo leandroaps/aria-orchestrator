@@ -113,10 +113,24 @@ test("requirements: ok needs evidence, and only the task's own count", () => {
 		{ paths: [] },
 		T1,
 	);
+	// Spec 0007 R1.1: a key in R#.# form that belongs to another task is named too.
 	assert.deepEqual(findings, [
-		"R1.1 = ok without an evidence reference",
+		"R1.1 = ok without an evidence reference (evidence keys not in T1: R1.2)",
 		"handoff marks R1.2, which does not belong to T1",
 	]);
+});
+
+// Spec 0007 R1.1: every stray key is named, whatever its shape.
+test("R1.1 (0007): every evidence key that is not a requirement of the task is named", () => {
+	const findings = compareHandoffToDelta(
+		{ changed_files: [], requirements: { "R1.1": "ok" }, evidence: { "R1.2": "a", "R1.x": "b" } },
+		{ paths: [] },
+		T1,
+	);
+	assert.equal(findings.length, 1);
+	assert.ok(findings[0].startsWith("R1.1 = ok without an evidence reference"), findings[0]);
+	assert.match(findings[0], /R1\.2/);
+	assert.match(findings[0], /R1\.x/);
 });
 
 // R2.7: the finding names the evidence keys that are not requirements of the task.

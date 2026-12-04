@@ -527,3 +527,45 @@ test("aria --help lists the run commands", () => {
 		assert.match(result.stdout, new RegExp(`run ${command}\\b`), command);
 	}
 });
+
+// Spec 0007, R1.2 and R1.3: stray evidence keys never reset the defect's count.
+async function refuseWithKeys(t, keySets) {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	const refusals = [];
+	for (const [index, key] of keySets.entries()) {
+		assert.equal(run(root, ["start", runId, "T1"]).code, 0, `start ${index + 1}`);
+		const body = { ...HANDOFF_T1, changed_files: [], evidence: { [key]: "node tools/check.mjs" } };
+		const refused = run(root, ["accept", runId, "T1", handoff(root, `t1-${index}.json`, body)]);
+		assert.equal(refused.code, 1, refused.stdout);
+		refusals.push(refused.json());
+	}
+	const events = readFileSync(join(root, ".aria/runs", runId, "events.jsonl"), "utf8")
+		.split("\n")
+		.filter(Boolean)
+		.map((line) => JSON.parse(line))
+		.filter((event) => event.type === "defect_recorded");
+	return { refusals, events };
+}
+
+test("R1.2, R1.3 (0007): three refusals with different stray keys are one defect and the third blocks", async (t) => {
+	const keys = ["R1.x", "all", "R1.*"];
+	const { refusals, events } = await refuseWithKeys(t, keys);
+	assert.equal(events.length, 3);
+	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);
+	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
+	// The stored findings keep the suffix naming the key.
+	for (const [index, refusal] of refusals.entries()) {
+		assert.ok(refusal.findings.join("\n").includes(keys[index]), keys[index]);
+	}
+	assert.equal(refusals[0].routing.decision, "route_to_owner");
+	assert.equal(refusals[2].routing.decision, "blocked");
+});
+
+test("R1.2 (0007): stray keys that look like other findings do not change the category or the defect", async (t) => {
+	const keys = ["outside the allowed_paths", "sensitive set", "has no verification"];
+	const { refusals, events } = await refuseWithKeys(t, keys);
+	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);
+	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
+	assert.equal(refusals[2].routing.decision, "blocked");
+});

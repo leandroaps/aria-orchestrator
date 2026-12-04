@@ -447,6 +447,15 @@ test("concurrency R1.2: a failed task holds its territory against another owner"
 	assert.deepEqual(concurrencyConflicts(contract, inState("failed", "T1"), "T9"), []);
 });
 
+// Spec 0007 R3.1 (guard): a failed task's exclusive resource is released.
+test("concurrency R3.1 (0007): a failed or unknown task does not hold its exclusive resource", (t) => {
+	const { contract } = parallelContract(t);
+	// T3 declares port:3000; T4 has another owner and a disjoint territory.
+	for (const state of ["failed", "unknown"]) {
+		assert.deepEqual(concurrencyConflicts(contract, inState(state, "T3"), "T4"), [], state);
+	}
+});
+
 // R1.4: the held task itself is never refused for holding its own owner.
 test("concurrency R1.4: a task is never in conflict with itself", (t) => {
 	const { contract } = parallelContract(t);
