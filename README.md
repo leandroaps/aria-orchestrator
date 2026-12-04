@@ -37,12 +37,13 @@ to work well. ARIA also **enforces** the process with code:
 
 ## Status
 
-v0.1.0, the first release. Extracted from the orchestrator that runs
+v0.2.0. Extracted from the orchestrator that runs
 [bernardo-pet](https://github.com/leandroaps/bernardo-pet) (see
-[`docs/plan/0001-extraction.md`](docs/plan/0001-extraction.md)) and validated
+[`docs/plan/0001-extraction.md`](docs/plan/0001-extraction.md)), validated
 on six real specs in a sandbox
-([`docs/validation/0001.md`](docs/validation/0001.md)). Early: expect changes
-between minor versions until 1.0.
+([`docs/validation/0001.md`](docs/validation/0001.md)), and since spec 0004
+built by running on itself. Early: expect changes between minor versions
+until 1.0. See [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Install
 

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-04
+
+ARIA now sets up a repository (`/setup`), lists its own commands (`/help`)
+and learns from a closed run (`/retro`). Since spec 0004 it has been built
+by running on itself.
+
+### Known issues
+
+- `aria init --from <file>`: a file the owner supplies can, through backticks
+  or control characters in an `allowedPaths` entry, put unwanted text into
+  the generated agent file; a failed write can leave a partial setup
+  (issues #38, #39, #41, #42).
+- The impact rule that requires `security` for guard code does not yet
+  cover `bin/**`, `skills/**` or `aria.config.json` (issue #54).
+
 ### Fixed
 
 - A task that failed with an unaccepted change now keeps its owner and its
@@ -50,6 +65,11 @@
   specs in `docs/specs/`. An impact rule requires `security` for any change
   to the plugin's guard code (`hooks/`, `workflows/`, `lib/`, `schema/`,
   `.claude-plugin/`, `agents/`).
+- The project site at https://aria-orchestrator.dev has four pages under a
+  sidebar: Overview (English, Brazilian Portuguese, Spanish), Agentic SDLC,
+  Setup and Skills (English). The Skills page is generated at build time
+  from `skills/`, `agents/`, `hooks/hooks.json` and `workflows/`, and the
+  build fails when an entry has no description.
 
 ## 0.1.0 — 2026-11-30
 
