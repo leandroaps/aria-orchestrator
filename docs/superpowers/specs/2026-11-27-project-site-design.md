@@ -533,3 +533,8 @@ Tailwind to the site's plain CSS.
 - The brand copy (the name's meaning, "Agentic SDLC Orchestrator" and the
   slogan) stays in English in every locale, and the owner's author line
   stays in the footer.
+
+**Owner's decision (2026-12-04, after the layout shipped):** the display
+face changes from Instrument Serif to Playfair Display (400 and 400 italic,
+Fontsource 5.3.0, OFL-1.1, Latin subset), chosen from seven serif options.
+It is self-hosted like the others; Instrument Serif's files are removed.

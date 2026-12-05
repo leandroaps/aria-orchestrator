@@ -91,4 +91,4 @@ License 1.1, whose full text ships next to the files:
 |---|---|---|
 | Geist (The Geist Project Authors) | 400, 500, 600 | `site/public/fonts/LICENSE-geist.txt` |
 | Geist Mono (The Geist Project Authors) | 400, 500 | `site/public/fonts/LICENSE-geist-mono.txt` |
-| Instrument Serif (The Instrument Serif Project Authors) | 400, 400 italic | `site/public/fonts/LICENSE-instrument-serif.txt` |
+| Playfair Display (The Playfair Display Project Authors) | 400, 400 italic | `site/public/fonts/LICENSE-playfair-display.txt` |
