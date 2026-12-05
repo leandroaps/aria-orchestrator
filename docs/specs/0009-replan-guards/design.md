@@ -59,7 +59,9 @@ token check over the parsed command:
 - as built, a first layer keeps the old match's reach (R3.4): after lower
   case and dropping quotes and backslashes, any of the four names without
   extension (`prompt-hook`, ...) found as text is refused unless `.test.mjs`
-  follows it. The security review of the change found commands the
+  follows it and the command is plain: no `$`, backtick, brace, pipe, `;`,
+  `&`, redirect, parenthesis or newline, any of which could strip the
+  suffix back off (`${V%.test.mjs}`, `basename ... .test.mjs`). The security review of the change found commands the
   per-word check alone let through (`${X-question-hook.mjs}`,
   `{prompt-hook.mjs,x}`, `F=question-hook; node $F.mjs`, ...);
 - otherwise allow, so `test/prompt-hook.test.mjs` passes (R3.3).

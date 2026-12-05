@@ -344,6 +344,12 @@ test("R3.1, R3.2, R3.4: every command naming the approval channel is still denie
 		"node -e \"import('./lib/approval-registry.mjs?x')\"",
 		"node -e \"import('./lib/approval-registry.mjs#x')\"",
 		"node test/prompt-hook.test.mjs; node hooks/prompt-hook.mjs",
+		// The test-file exemption stripped back off inside the shell.
+		"V=question-hook.test.mjs; node hooks/${V%.test.mjs}.mjs",
+		"V=question-hook.test.mjs; node hooks/${V/.test/}",
+		"node hooks/$(basename question-hook.test.mjs .test.mjs).mjs",
+		"echo question-hook.test.mjs | sed s/.test// | xargs -I% node hooks/%",
+		"node --test test/prompt-hook.test.mjs && node hooks/prompt-hook.mjs",
 	];
 	for (const actor of [{}, backend]) {
 		check(root, denied.map((command) => [command, bash(command, actor), true]));

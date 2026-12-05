@@ -290,13 +290,18 @@ function componentPattern(component) {
 // `F=question-hook; node $F.mjs`, `import('...approval-registry.mjs?x')`.
 const CHANNEL_STEM = /prompt-hook|question-hook|approval-registry|approval-events/g;
 const TEST_SUFFIX = ".test.mjs";
+const SHELL_REWRITE = /[$`{}|;&<>()\n]/;
 
 export function namesApprovalChannel(command) {
 	// Lower case: on a case-insensitive file system (macOS by default)
 	// `PROMPT-HOOK.MJS` opens the same file. Quotes and backslashes only join.
 	const text = command.toLowerCase().replace(QUOTING, "");
+	// The test-file exemption holds only for a plain command: an expansion,
+	// a pipe or a second command could strip the suffix back off
+	// (`${V%.test.mjs}`, `basename ... .test.mjs`, `| sed s/.test//`).
+	const plain = !SHELL_REWRITE.test(command);
 	for (const match of text.matchAll(CHANNEL_STEM)) {
-		if (!text.startsWith(TEST_SUFFIX, match.index + match[0].length)) return true;
+		if (!plain || !text.startsWith(TEST_SUFFIX, match.index + match[0].length)) return true;
 	}
 	for (const word of text.split(WORD_BREAK)) {
 		// A brace may hold a `/` (`{hooks/prompt,x}-hook.mjs`): it becomes a
