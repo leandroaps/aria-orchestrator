@@ -294,8 +294,10 @@ const SHELL_REWRITE = /[$`{}|;&<>()\n]/;
 
 export function namesApprovalChannel(command) {
 	// Lower case: on a case-insensitive file system (macOS by default)
-	// `PROMPT-HOOK.MJS` opens the same file. Quotes and backslashes only join.
-	const text = command.toLowerCase().replace(QUOTING, "");
+	// `PROMPT-HOOK.MJS` opens the same file. Upper case first, so the long s
+	// (U+017F), which APFS folds to `s`, becomes `s` too. Quotes and
+	// backslashes only join.
+	const text = command.toUpperCase().toLowerCase().replace(QUOTING, "");
 	// The test-file exemption holds only for a plain command: an expansion,
 	// a pipe or a second command could strip the suffix back off
 	// (`${V%.test.mjs}`, `basename ... .test.mjs`, `| sed s/.test//`).

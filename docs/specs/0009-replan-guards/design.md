@@ -105,6 +105,15 @@ test/question-hook.test.mjs`.
 - **R3 risk: the new match lets a real call through.** It loosens a guard.
   Mitigated by R3.2, the regression list, fail-closed parsing, and the
   security reviews before dispatch and before done.
+- **R3 accepted residual (third security review of PR #68, Low).** A plain
+  command whose program renames its own operands can turn an allowed
+  `*.test.mjs` name back into a channel file: `pax -rw -s ,.test.mjs,.jsonl,`,
+  `tar -s`, or a zsh `EXTENDED_GLOB` negation such as `hooks/^<stem>.test.mjs`.
+  No name match can see that. It is not a new capability: the same write
+  without any channel name (`pax -rw -s ,x,ents.jsonl, ...`) passed the old
+  guard too. The real fix belongs outside the channel rule: deny any Bash
+  operand that resolves into `.git/` or `<common-dir>/aria`, for every
+  command, not only the writers the guard parses. Left for a later spec.
 
 ## 5. Verification
 

@@ -750,7 +750,7 @@ test("R3.4: an agent name stays named in an error", (t) => {
 // --- Follow-ups of spec 0010 (#64, #65, #66) ----------------------------------------------
 
 test("#66: a bidi control or zero-width character in allowedPaths or defaultVerification is refused", (t) => {
-	const invisible = ["\u00ad", "\u034f", "\u061c", "\u180e", "\u200b", "\u200d", "\u200e", "\u202e", "\u2066", "\u2069", "\u2060", "\ufe0f", "\ufeff", "\u{e0041}", "\u{e0100}"];
+	const invisible = ["\u00ad", "\u034f", "\u061c", "\u180e", "\u200b", "\u200d", "\u200e", "\u202e", "\u2066", "\u2069", "\u2060", "\ufe0f", "\ufeff", "\u{e0041}", "\u{e0100}", "\u115f", "\u1160", "\u17b4", "\u180b", "\u2800", "\u3164", "\uffa0"];
 	for (const char of invisible) {
 		for (const field of ["allowedPaths", "defaultVerification"]) {
 			const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/" } });

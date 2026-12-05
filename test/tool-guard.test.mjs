@@ -329,6 +329,9 @@ test("R3.1, R3.2, R3.4: every command naming the approval channel is still denie
 		"node --input-type=module < lib/approval-registry.mjs",
 		"node hooks/PROMPT-HOOK.MJS",
 		"cat .git/aria/Approval-Ev*",
+		// Third security review: APFS folds the long s (U+017F) to `s`.
+		"node hooks/que\u017ftion-hook.mjs",
+		"cat .git/aria/approval-event\u017f.jsonl",
 		// Found by the security review of this change: the old substring
 		// match denied each, so R3.4 keeps them denied.
 		"node hooks/${X-question-hook.mjs}",

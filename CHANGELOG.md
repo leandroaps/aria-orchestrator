@@ -30,6 +30,8 @@
   file (issue #65).
 - `aria retro`, `aria status` and the other run commands escape control
   characters in error messages that quote a run file's values (issue #52).
+  Bidi embeddings, overrides and isolates are escaped too, so a value cannot
+  reorder the line it is printed in.
 - `aria-execute` writes the handoff it passes to the accept step on one
   line, with U+2028, U+2029 and U+0085 escaped, so a worker cannot add a line
   to the controller's prompt (issue #46). The escape is written with `\u`
