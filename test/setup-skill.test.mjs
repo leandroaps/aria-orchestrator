@@ -172,3 +172,32 @@ test("R4.4: the README Configuration section names setup and aria init before te
 	assert.ok(setupAt < templateAt, "setup comes after the template");
 	assert.ok(initAt < templateAt, "aria init comes after the template");
 });
+
+// Spec 0010, R4.1 and R4.2: the Write option describes what it grants.
+
+// The text of step 2, "Ask", up to the next heading.
+function askStep() {
+	const { body } = setup();
+	const start = body.search(/^##\s+2\.\s*Ask/m);
+	assert.ok(start >= 0, "the skill has no step 2 (Ask)");
+	const rest = body.slice(start + 1);
+	const end = rest.search(/\n##\s/);
+	return end < 0 ? rest : rest.slice(0, end);
+}
+
+test("R4.1: the Write option's description names each write agent and its paths, from the dry-run JSON", () => {
+	const step = askStep();
+	assert.match(step, /description/i, "step 2 never speaks of the option's description");
+	assert.match(step, /granting|grants?/i, "step 2 never says what Write grants");
+	assert.match(step, /each (write )?agent|every (write )?agent|<agent>/i, "no agent is named in the description");
+	assert.match(step, /paths?/i);
+	assert.match(step, /config\.agents|dry-run --json/, "the description is not tied to the dry-run output");
+	assert.match(step, /never invent|do not invent|not invent|only from/i, "the description may be invented");
+});
+
+test("R4.2: the Write option's description names the read-only agents as read-only", () => {
+	const step = askStep();
+	assert.match(step, /read-only/i, "step 2 never names the read-only agents");
+	const around = step.slice(Math.max(0, step.search(/read-only/i) - 200));
+	assert.match(around, /description|Write/i);
+});
