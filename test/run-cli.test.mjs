@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -586,4 +586,266 @@ test("R1.2, R1.3 (0007): stray keys with line terminators are one defect and the
 	assert.deepEqual(events.map((event) => event.category), ["missing_evidence", "missing_evidence", "missing_evidence"]);
 	assert.equal(refusals[0].routing.decision, "route_to_owner");
 	assert.equal(refusals[2].routing.decision, "blocked");
+});
+
+// --- Spec 0009, R1.4: a plan that would deadlock is not run -----------------------
+
+test("R1.4 (0009): run create refuses a spec with a deadlock finding and creates no run", (t) => {
+	const planTaskText = (id, owner, requirement, dependsOn, allowed, verification) => `- [ ] **${id}** Task (\`${owner}\`) \u2192 ${requirement}
+
+  \`\`\`yaml task-meta
+  id: ${id}
+  depends_on: [${dependsOn.join(", ")}]
+  allowed_paths:
+    - ${allowed}
+  verification:
+    - ${verification}
+  \`\`\`
+`;
+	const tasks = [
+		"# Tasks\n\n**Spec ID:** 0001\n**Status:** Approved\n",
+		planTaskText("T1", "test", "R1.1", [], "e2e/**", "node tools/check.mjs"),
+		planTaskText("T2", "backend", "R1.2", ["T1"], "src/server/**", "npm test"),
+		planTaskText("T3", "backend", "R1.1", ["T1"], "src/lib/**", "node tools/check.mjs"),
+	].join("\n");
+	const root = workspace(t);
+	writeFile(root, `specs/${SPEC}/tasks.md`, tasks);
+	const result = run(root, ["create", SPEC]);
+	assert.notEqual(result.code, 0, result.stdout);
+	assert.equal(runCount(root), 0);
+});
+
+// --- Spec 0009, R2: carry the accepted tasks of a cancelled run ---------------------
+
+const runDir = (root, runId) => join(root, ".aria/runs", runId);
+const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const editJson = (path, edit) => {
+	const value = readJson(path);
+	edit(value);
+	writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+};
+const eventsOf = (root, runId) =>
+	readFileSync(join(runDir(root, runId), "events.jsonl"), "utf8")
+		.split("\n")
+		.filter(Boolean)
+		.map((line) => JSON.parse(line));
+function runCount(root) {
+	return existsSync(join(root, ".aria/runs")) ? readdirSync(join(root, ".aria/runs")).length : 0;
+}
+
+// A cancelled run whose T1 was accepted; its change is committed unless told otherwise.
+async function acceptedSource(t, { commit = true } = {}) {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	const accepted = run(root, ["accept", runId, "T1", handoff(root, "t1.json", HANDOFF_T1)]);
+	assert.equal(accepted.code, 0, accepted.stdout);
+	if (commit) {
+		git(root, ["add", "src/lib/new.txt"]);
+		git(root, ["commit", "-q", "-m", "accepted T1"]);
+	}
+	assert.equal(run(root, ["cancel", runId, "--reason", "re-plan"]).code, 0);
+	return { root, runId };
+}
+
+// Creates the carrying run, has the owner approve it, and returns its task states.
+async function carryStates(root, sourceId) {
+	const created = run(root, ["create", SPEC, "--carry", sourceId]);
+	assert.equal(created.code, 0, created.stdout + created.stderr);
+	const newId = created.json().run.run_id;
+	await presentAndClick(root, newId);
+	const recorded = run(root, ["record-approval", newId]);
+	assert.equal(recorded.code, 0, recorded.stdout + recorded.stderr);
+	const ready = run(root, ["ready", newId]).json();
+	return { newId, ready, state: (id) => ready.tasks.find((task) => task.id === id).state };
+}
+
+test("R2.1, R2.6 (0009): a task accepted and committed in the cancelled run is carried, with a task_carried event", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	const { newId, ready, state } = await carryStates(root, runId);
+	assert.equal(state("T1"), "completed");
+	assert.equal(state("T2"), "pending");
+	assert.deepEqual(ready.dispatchable, ["T2", "T3"]);
+	const carried = eventsOf(root, newId).filter((event) => event.type === "task_carried");
+	assert.equal(carried.length, 1);
+	assert.equal(carried[0].task, "T1");
+	assert.ok(JSON.stringify(carried[0]).includes(runId), "the event names the source run");
+	assert.match(JSON.stringify(carried[0]), /[0-9a-f]{40,}/);
+	// Without --carry nothing is carried.
+	const fresh = create(root);
+	assert.equal(eventsOf(root, fresh).some((event) => event.type === "task_carried"), false);
+});
+
+test("R2.2 (0009): a carried file that changed at HEAD, or is uncommitted, keeps the task pending", async (t) => {
+	// Changed and committed after the acceptance.
+	let { root, runId } = await acceptedSource(t);
+	writeFile(root, "src/lib/new.txt", "changed later\n");
+	git(root, ["commit", "-q", "-am", "later change"]);
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+	// Changed in the working tree only.
+	({ root, runId } = await acceptedSource(t));
+	writeFile(root, "src/lib/new.txt", "uncommitted edit\n");
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+	// Accepted but never committed.
+	({ root, runId } = await acceptedSource(t, { commit: false }));
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+});
+
+test("R2.3 (0009): a source of another spec, or a run that is not cancelled or failed, is refused", async (t) => {
+	const root = workspace(t);
+	for (const file of ["requirements.md", "design.md", "tasks.md"]) {
+		const text = readFileSync(join(root, "specs", SPEC, file), "utf8").replace("0001", "0002");
+		writeFile(root, `specs/0002-other/${file}`, text);
+	}
+	const other = run(root, ["create", "0002"]);
+	assert.equal(other.code, 0, other.stdout + other.stderr);
+	const otherId = other.json().run.run_id;
+	assert.equal(run(root, ["cancel", otherId, "--reason", "x"]).code, 0);
+	let before = runCount(root);
+	let refused = run(root, ["create", SPEC, "--carry", otherId]);
+	assert.equal(refused.code, 1, refused.stdout + refused.stderr);
+	assert.match(refused.json().error, /spec/i);
+	assert.equal(runCount(root), before);
+
+	const live = workspace(t);
+	const liveId = await approvedRun(live);
+	run(live, ["start", liveId, "T1"]);
+	before = runCount(live);
+	refused = run(live, ["create", SPEC, "--carry", liveId]);
+	assert.equal(refused.code, 1, refused.stdout + refused.stderr);
+	assert.match(refused.json().error, /running|cancelled|failed/);
+	assert.equal(runCount(live), before);
+});
+
+test("R2.4 (0009): a changed task-meta or cited requirement keeps the task pending", async (t) => {
+	const edits = [
+		(text) => text.replace("depends_on: []\n  allowed_paths:\n    - src/lib/**", "depends_on: []\n  allowed_paths:\n    - src/lib/**\n    - src/server/**"),
+		(text) => text.replace("**T1** Implement the library (`backend`) \u2192 R1.1", "**T1** Implement the library (`backend`) \u2192 R1.1, R1.3"),
+		(text) => text.replace("**T1** Implement the library (`backend`)", "**T1** Implement the library (`frontend`)"),
+	];
+	for (const edit of edits) {
+		const { root, runId } = await acceptedSource(t);
+		const path = join(root, "specs", SPEC, "tasks.md");
+		const before = readFileSync(path, "utf8");
+		const after = edit(before);
+		assert.notEqual(after, before, "the edit must change tasks.md");
+		writeFileSync(path, after);
+		assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+	}
+});
+
+test("R2.5 (0009): run plan lists each carried task with its source run, and the digest covers the carried set", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	const created = run(root, ["create", SPEC, "--carry", runId]);
+	assert.equal(created.code, 0, created.stdout + created.stderr);
+	const newId = created.json().run.run_id;
+	const plan = run(root, ["plan", newId]).json();
+	assert.ok(JSON.stringify(plan).includes(runId), "the plan names the source run");
+	const text = aria(["run", "plan", newId], { cwd: root }).stdout;
+	assert.ok(text.includes(runId) && text.includes("T1"), text);
+	const fresh = run(root, ["plan", create(root)]).json();
+	assert.notEqual(plan.plan_digest, fresh.plan_digest);
+});
+
+test("R2.7 (0009): a source with no stored plan, or a plan edited after approval, carries nothing", async (t) => {
+	let { root, runId } = await acceptedSource(t);
+	rmSync(join(runDir(root, runId), "plan.json"), { force: true });
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+
+	({ root, runId } = await acceptedSource(t));
+	let touched = 0;
+	const walk = (value) => {
+		if (Array.isArray(value)) {
+			for (const item of value) walk(item);
+		} else if (value && typeof value === "object") {
+			for (const key of Object.keys(value)) {
+				if (key === "node_digest") {
+					value[key] = "0".repeat(64);
+					touched += 1;
+				} else if (key === "verification" && Array.isArray(value[key])) {
+					value[key].push("node tools/check.mjs");
+					touched += 1;
+				} else walk(value[key]);
+			}
+		}
+	};
+	editJson(join(runDir(root, runId), "plan.json"), walk);
+	assert.ok(touched > 0, "the stored plan carries node_digest or verification");
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+});
+
+test("R2.8 (0009): a hand-written completed state, or evidence that did not pass, keeps the task pending", async (t) => {
+	// No task_completed event: T1 only started, then its state file is edited.
+	let root = workspace(t);
+	let runId = await approvedRun(root);
+	run(root, ["start", runId, "T1"]);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	git(root, ["add", "src/lib/new.txt"]);
+	git(root, ["commit", "-q", "-m", "T1 change"]);
+	const head = git(root, ["rev-parse", "HEAD^{tree}"]);
+	editJson(join(runDir(root, runId), "tasks/T1.json"), (state) => {
+		state.state = "completed";
+		state.end_tree = head;
+		state.delta = ["src/lib/new.txt"];
+	});
+	assert.equal(run(root, ["cancel", runId, "--reason", "re-plan"]).code, 0);
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+
+	// Evidence that failed.
+	({ root, runId } = await acceptedSource(t));
+	editJson(join(runDir(root, runId), "evidence/T1-a1-c1.json"), (evidence) => {
+		evidence.passed = false;
+		evidence.exit_code = 1;
+	});
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+});
+
+test("R2.9 (0009): an absolute delta path or one with a .. component keeps the task pending", async (t) => {
+	for (const path of ["src/lib/../lib/new.txt", "../outside.txt", "ABSOLUTE"]) {
+		const { root, runId } = await acceptedSource(t);
+		editJson(join(runDir(root, runId), "tasks/T1.json"), (state) => {
+			state.delta = [path === "ABSOLUTE" ? join(root, "src/lib/new.txt") : path];
+		});
+		assert.equal((await carryStates(root, runId)).state("T1"), "pending", path);
+	}
+});
+
+test("R2.10 (0009): a carried task stops counting once its file changes at HEAD, in ready and in close", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	const { newId, state } = await carryStates(root, runId);
+	assert.equal(state("T1"), "completed");
+	writeFile(root, "src/lib/new.txt", "changed after the carry\n");
+	git(root, ["commit", "-q", "-am", "change a carried file"]);
+	const ready = run(root, ["ready", newId]).json();
+	assert.equal(ready.tasks.find((task) => task.id === "T1").state, "pending");
+	const closed = run(root, ["close", newId]);
+	assert.equal(closed.code, 1);
+	assert.match(closed.json().reason, /not accepted: .*T1/);
+});
+
+test("R2.11 (0009): an end_tree or evidence tree that is an option or not a tree stays pending, and git never writes", async (t) => {
+	const scratch = realpathSync(mkdtempSync(join(tmpdir(), "aria-carry-")));
+	t.after(() => rmSync(scratch, { recursive: true, force: true }));
+	const sink = join(scratch, "leak.txt");
+	const values = [() => `--output=${sink}`, (root) => git(root, ["rev-parse", "HEAD:src/lib/new.txt"]), () => "abc123", () => "g".repeat(40)];
+	for (const value of values) {
+		for (const target of ["state", "evidence"]) {
+			const { root, runId } = await acceptedSource(t);
+			const bad = value(root);
+			if (target === "state") editJson(join(runDir(root, runId), "tasks/T1.json"), (state) => (state.end_tree = bad));
+			else editJson(join(runDir(root, runId), "evidence/T1-a1-c1.json"), (evidence) => (evidence.tree = bad));
+			assert.equal((await carryStates(root, runId)).state("T1"), "pending", `${target}: ${bad}`);
+			assert.equal(existsSync(sink), false, `${target}: ${bad} wrote ${sink}`);
+		}
+	}
+});
+
+test("R2.12 (0009): a candidate whose verification fails at HEAD is not carried", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	// The fixture check fails while this committed file says FAIL.
+	writeFile(root, "src/lib/flag.txt", "FAIL\n");
+	git(root, ["add", "src/lib/flag.txt"]);
+	git(root, ["commit", "-q", "-m", "a later change breaks the check"]);
+	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
 });

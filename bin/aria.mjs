@@ -42,7 +42,7 @@ import { REQUIRED_WORKFLOWS, workflowProblems } from "../lib/workflow-check.mjs"
 import { contractFindings } from "../lib/contracts.mjs";
 import { createTheme, detectTerminal } from "../lib/experience/terminal.mjs";
 import { compareHandoffToDelta, hardenedGit, snapshotTree, treeDelta } from "../lib/run-evidence.mjs";
-import { DEFECT_CATEGORIES, LOCK_KEY_PATTERN } from "../lib/run-state.mjs";
+import { DEFECT_CATEGORIES, LOCK_KEY_PATTERN, deadlockProblems } from "../lib/run-state.mjs";
 import {
 	graphFindings,
 	handoffOwnershipFindings,
@@ -90,6 +90,8 @@ Retro:
 
 Run commands (one orchestration run of a spec):
   run create <spec>                     Create a run from the spec's plan
+           [--carry <run-id>]           ...keeping the tasks a cancelled or failed
+                                        run of the spec accepted and committed
   run plan <run-id>                     Present the plan for the owner's approval
   run status <run-id>                   State, plan digests and approval
   run record-approval <run-id>          Record the owner's click on the plan
@@ -212,6 +214,15 @@ function validateSpec(ctx, [arg]) {
 	return report(ctx, { subject: plural(names.length, "spec"), findings, info, extra: { specs: names } });
 }
 
+// The plan deadlock rule (spec 0009, R1). A missing dependency or a cycle is
+// already a finding of `graphFindings`; the rule is skipped then, so it never
+// walks a graph that is not one.
+function deadlockFindings(graph) {
+	const ids = new Set(graph.tasks.map((task) => task.id));
+	if (graph.tasks.some((task) => task.depends_on.some((dependency) => !ids.has(dependency)))) return [];
+	return deadlockProblems(graph.tasks);
+}
+
 function validateGraph(ctx, [arg]) {
 	const name = resolveSpecName(ctx, arg);
 	const specsDir = specsDirOf(ctx);
@@ -220,7 +231,7 @@ function validateGraph(ctx, [arg]) {
 		return report(ctx, { subject: name, findings: [], info, extra: { spec: name, tasks: 0 } });
 	}
 	const graph = graphOf(ctx, name);
-	const findings = graphFindings(graph, ctx.config());
+	const findings = [...graphFindings(graph, ctx.config()), ...deadlockFindings(graph)];
 	return report(ctx, {
 		subject: `${name}, ${plural(graph.tasks.length, "task")}`,
 		findings,
@@ -388,8 +399,9 @@ function checkLines(results) {
 
 function runCreate(ctx, [arg]) {
 	const spec = resolveSpecName(ctx, arg);
-	return runCommand(ctx, () => createCommand(ctx.root, { spec }), ({ run }) => [
+	return runCommand(ctx, () => createCommand(ctx.root, { spec, carry: ctx.options.carry }), ({ run, carried }) => [
 		`Run ${run.run_id} created for ${run.spec}: ${run.state}.`,
+		...carried.map((entry) => `Carried ${entry.task} from run ${entry.source_run}.`),
 		`Next: aria run plan ${run.run_id}`,
 	]);
 }
@@ -400,6 +412,7 @@ function runPlan(ctx, [runId]) {
 			(task) =>
 				`  ${task.id}  ${task.owner}  depends on: ${list(task.depends_on)}  paths: ${list(task.allowed_paths)}`,
 		),
+		...plan.carried.map((entry) => `  carried ${entry.task} from run ${entry.source_run} (tree ${entry.end_tree})`),
 		`Run ${runId} (${plan.spec}): ${plan.state}, approval prefix ${plan.approval_prefix}.`,
 		`Ask the owner with AskUserQuestion, exactly: header "${plan.approval_question.header}", question "${plan.approval_question.question}", options ${plan.approval_question.options.map((option) => `"${option.label}" (${option.description})`).join(" and ")}. Use --json for the exact object.`,
 		`Only their click approves; then run "aria run record-approval ${runId}".`,
@@ -709,7 +722,7 @@ const COMMANDS = {
 	init: { run: init, args: [], options: ["dry-run", "from"] },
 	status: { run: status, args: ["run-id?"], options: ["verbose", "debug"] },
 	retro: { run: retro, args: ["run-id"] },
-	"run create": { run: runCreate, args: ["spec"] },
+	"run create": { run: runCreate, args: ["spec"], options: ["carry"] },
 	"run plan": { run: runPlan, args: ["run-id"] },
 	"run status": { run: runStatus, args: ["run-id"] },
 	"run record-approval": { run: runRecordApproval, args: ["run-id"], options: ["event"] },
@@ -744,6 +757,7 @@ const OPTIONS = {
 	repro: { type: "string" },
 	requirement: { type: "string" },
 	reason: { type: "string" },
+	carry: { type: "string" },
 	verbose: { type: "boolean", short: "v" },
 	debug: { type: "boolean" },
 	pr: { type: "string" },
@@ -762,6 +776,7 @@ const OPTION_PATTERNS = {
 	category: [new RegExp(`^(?:${DEFECT_CATEGORIES.join("|")})$`), `one of ${DEFECT_CATEGORIES.join(", ")}`],
 	requirement: [/^R\d+(?:\.\d+)*$/, "a requirement id such as R1.2"],
 	pr: [/^[1-9]\d{0,9}$/, "a pull request number"],
+	carry: [RUN_ID_PATTERN, "a run id such as 20260101T120000Z-0a1b2c"],
 	checks: [/^[^\n]{1,2000}$/, "one line of at most 2000 characters"],
 };
 
