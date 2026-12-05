@@ -50,6 +50,8 @@ the first thing a user runs. This spec fixes them for 0.2.1.
 
 - **R3.1** IF the `--from` file is not valid JSON, THEN `aria init` SHALL exit 1 with a message that names the file and SHALL NOT include any part of the file's content. (Issue #42.)
 - **R3.2** WHERE the JSON parser reports a position, the message of R3.1 SHALL include that position as a number.
+- **R3.3** WHEN the config came from `--from` and is refused for a problem of its shape (spec 0005's config checks), each problem `aria init` prints SHALL name the field path and what was expected, and SHALL NOT include a value taken from the file. (Pre-dispatch security finding S0010-PLAN-1.)
+- **R3.4** WHEN the config came from `--from` and holds keys the config does not define, `aria init` SHALL report how many there are under each parent path, with any "did you mean" suggestion, and SHALL NOT print the unknown key names. Agent names, which R1 requires an error to name, stay named.
 
 ### R4. As a user, I want the Write option to say what it grants, so that I can approve from the question dialog alone
 
