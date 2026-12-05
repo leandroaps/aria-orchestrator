@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.2.2 — 2026-12-05
+
+Closes every issue left open after 0.2.1: the run controller caps a
+task's failures, workers read their earlier findings straight from the
+task's state, the tool guard stops refusing the approval hooks' test
+files, and run and setup errors no longer print control or bidi
+characters raw.
+
+### Known issues
+
+- The tool guard matches the approval channel by name. A program that
+  renames its own operands (`pax -s`, `tar -s`) can still turn an allowed
+  name into a channel file, as it could before this release with no name
+  at all. Recorded as an accepted residual in spec 0009's design; the fix
+  is a path check outside the channel rule.
+
 ### Changed
 
 - A task is now blocked at its fifth failure, whatever its defects, as well
@@ -49,7 +65,7 @@ write can be retried, and no error echoes the file it was given.
   reaches the terminal raw in human output (issue #64); a write that fails
   part way can leave a truncated agent file that a retry keeps (issue #65);
   bidi and zero-width characters are still accepted in `allowedPaths`
-  (issue #66).
+  (issue #66). All three fixed in 0.2.2.
 
 ### Changed
 
