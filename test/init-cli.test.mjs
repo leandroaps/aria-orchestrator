@@ -685,6 +685,18 @@ test("R3.3: the joined allowedPaths of a read-only agent are not echoed", (t) =>
 	}
 });
 
+test("R3.3: an invalid forbidden pattern is named without the pattern the parser quotes (S0010-FINAL-1)", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const from = adjusted(fx, (config) => {
+		config.contracts = { forbidden: [{ pattern: "SECRET_VALUE_999(", reason: "a reason" }] };
+	});
+	for (const flags of [[], ["--json"]]) {
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags], "contracts.forbidden[0].pattern");
+		assert.ok(!result.text.includes("SECRET_VALUE_999"), `a value leaked: ${result.text}`);
+		assert.ok(result.text.includes("not a valid regular expression"), result.text);
+	}
+});
+
 test("R3.4: an unknown root key is counted, never named", (t) => {
 	for (const flags of [[], ["--json"]]) {
 		const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
