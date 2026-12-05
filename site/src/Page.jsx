@@ -118,6 +118,22 @@ function Header({ locales, t, home, current }) {
 	);
 }
 
+const AUTHOR_NAME = "Leandro Aparecido de Siqueira";
+const AUTHOR_SITE = "https://leandroaps.com.br";
+
+// The locale's credit line, with the author's name linking to the author's site.
+function AuthorCredit({ text }) {
+	const at = text.indexOf(AUTHOR_NAME);
+	if (at < 0) return <span>{text}</span>;
+	return (
+		<span>
+			{text.slice(0, at)}
+			<a href={AUTHOR_SITE}>{AUTHOR_NAME}</a>
+			{text.slice(at + AUTHOR_NAME.length)}
+		</span>
+	);
+}
+
 function Footer({ locale, t, home, releases }) {
 	const latest = releases[0];
 	const columns = [
@@ -175,7 +191,7 @@ function Footer({ locale, t, home, releases }) {
 				</div>
 				<div className="container author">
 					<img src="/author-mark.png" srcSet="/author-mark@2x.png 2x" width="32" height="32" alt="" loading="lazy" />
-					<span>{t.footer.author}</span>
+					<AuthorCredit text={t.footer.author} />
 				</div>
 			</div>
 		</footer>

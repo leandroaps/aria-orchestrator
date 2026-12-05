@@ -270,7 +270,9 @@ section[id], h2[id], h3[id], .entry[id] { scroll-margin-top: 5rem; }
 .footer-links a:hover { color: var(--link); }
 .footer-bar { border-top: 1px solid var(--line); font-family: var(--mono); font-size: 0.75rem; color: var(--soft); }
 .footer-bar-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; padding-top: 1.25rem; padding-bottom: 1.25rem; }
-.author { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 1.25rem; font-family: var(--sans); }
+.author { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem; padding-bottom: 1.25rem; font-family: var(--sans); text-align: center; }
+.author a { color: var(--link); text-decoration: none; }
+.author a:hover { text-decoration: underline; }
 .author img { border-radius: 6px; flex: none; }
 @media (min-width: 768px) { .footer-grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; } }
 
