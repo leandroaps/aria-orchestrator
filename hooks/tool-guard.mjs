@@ -284,8 +284,21 @@ function componentPattern(component) {
 	return { literals, expands: wildcards.length > 0, pattern: new RegExp(`^${source}$`) };
 }
 
+// The names without extension, as text anywhere in the command, unless the
+// test-file suffix follows (R3.3). This keeps every denial of the old
+// substring match (R3.4): `${X-question-hook.mjs}`, `{prompt-hook.mjs,x}`,
+// `F=question-hook; node $F.mjs`, `import('...approval-registry.mjs?x')`.
+const CHANNEL_STEM = /prompt-hook|question-hook|approval-registry|approval-events/g;
+const TEST_SUFFIX = ".test.mjs";
+
 export function namesApprovalChannel(command) {
-	for (const word of command.replace(QUOTING, "").split(WORD_BREAK)) {
+	// Lower case: on a case-insensitive file system (macOS by default)
+	// `PROMPT-HOOK.MJS` opens the same file. Quotes and backslashes only join.
+	const text = command.toLowerCase().replace(QUOTING, "");
+	for (const match of text.matchAll(CHANNEL_STEM)) {
+		if (!text.startsWith(TEST_SUFFIX, match.index + match[0].length)) return true;
+	}
+	for (const word of text.split(WORD_BREAK)) {
 		// A brace may hold a `/` (`{hooks/prompt,x}-hook.mjs`): it becomes a
 		// wildcard before the word is cut into path components.
 		for (const component of word.replace(/\{[^}]*\}/g, "*").split("/")) {

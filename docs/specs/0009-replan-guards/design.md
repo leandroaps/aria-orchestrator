@@ -56,9 +56,16 @@ token check over the parsed command:
   without its extension (`prompt-h?ok`). To deny it, the pattern must keep at
   least three characters of fixed text other than an extension, `.`, `/` or
   `-`: `*.mjs` and a lone `$HOME` are not refused (as built, issue #49);
+- as built, a first layer keeps the old match's reach (R3.4): after lower
+  case and dropping quotes and backslashes, any of the four names without
+  extension (`prompt-hook`, ...) found as text is refused unless `.test.mjs`
+  follows it. The security review of the change found commands the
+  per-word check alone let through (`${X-question-hook.mjs}`,
+  `{prompt-hook.mjs,x}`, `F=question-hook; node $F.mjs`, ...);
 - otherwise allow, so `test/prompt-hook.test.mjs` passes (R3.3).
 
-When parsing fails, deny (fail closed), as the guard does elsewhere.
+Nothing is parsed, so nothing can fail to parse: an unbalanced quote is
+dropped like any other, which only joins text and so cannot hide a name.
 
 ## 2. Interfaces and data
 
@@ -77,7 +84,11 @@ When parsing fails, deny (fail closed), as the guard does elsewhere.
 Each must still be denied: `node hooks/prompt-hook.mjs`,
 `cat .git/aria/approval-events.jsonl`, `node -e "import('./lib/approval-registry.mjs')"`,
 `cd hooks && node question-hook.mjs`, `cat approval-ev*`, `cat $F` with
-`F=approval-events.jsonl` set in the same command, `cat "approval-"events.jsonl`.
+`F=approval-events.jsonl` set in the same command, `cat "approval-"events.jsonl`,
+and the commands the security review of issue #49 found, listed in
+`test/tool-guard.test.mjs`: brace and `${X-...}` forms, a stem in a
+variable or a command substitution, a name inside `ruby -e`, `awk` or an
+`import()` with `?x`, and upper-case names.
 Each must be allowed: `node --test test/prompt-hook.test.mjs
 test/question-hook.test.mjs`.
 

@@ -327,6 +327,23 @@ test("R3.1, R3.2, R3.4: every command naming the approval channel is still denie
 		"cat approval-$X.jsonl",
 		"cat prompt\\-hook.mjs",
 		"node --input-type=module < lib/approval-registry.mjs",
+		"node hooks/PROMPT-HOOK.MJS",
+		"cat .git/aria/Approval-Ev*",
+		// Found by the security review of this change: the old substring
+		// match denied each, so R3.4 keeps them denied.
+		"node hooks/${X-question-hook.mjs}",
+		"node hooks/${X:-question-hook.mjs}",
+		"cat hooks/{prompt-hook.mjs,README.md}",
+		"tee -a {.git/aria/approval-events.jsonl,/dev/null}",
+		"F=question-hook; node hooks/$F.mjs",
+		"node hooks/$(echo question-hook).mjs",
+		"ls hooks | grep question-hook | xargs -I% node hooks/%",
+		"find hooks -regex .*question-hook.* -exec node {} ;",
+		"ruby -e \"File.write('.git/aria/approval-events.jsonl', x, mode: 'a')\"",
+		"awk 'BEGIN{print 1 >> \".git/aria/approval-events.jsonl\"}'",
+		"node -e \"import('./lib/approval-registry.mjs?x')\"",
+		"node -e \"import('./lib/approval-registry.mjs#x')\"",
+		"node test/prompt-hook.test.mjs; node hooks/prompt-hook.mjs",
 	];
 	for (const actor of [{}, backend]) {
 		check(root, denied.map((command) => [command, bash(command, actor), true]));

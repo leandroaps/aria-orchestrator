@@ -750,14 +750,14 @@ test("R3.4: an agent name stays named in an error", (t) => {
 // --- Follow-ups of spec 0010 (#64, #65, #66) ----------------------------------------------
 
 test("#66: a bidi control or zero-width character in allowedPaths or defaultVerification is refused", (t) => {
-	const invisible = ["​", "‍", "‎", "‮", "⁦", "⁩", "⁠", "﻿"];
+	const invisible = ["\u00ad", "\u034f", "\u061c", "\u180e", "\u200b", "\u200d", "\u200e", "\u202e", "\u2066", "\u2069", "\u2060", "\ufe0f", "\ufeff", "\u{e0041}", "\u{e0100}"];
 	for (const char of invisible) {
 		for (const field of ["allowedPaths", "defaultVerification"]) {
 			const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/" } });
 			const from = adjusted(fx, (config) => {
 				config.agents.code[field] = [`src/${char}x/**`];
 			});
-			const label = `U+${char.charCodeAt(0).toString(16)} in ${field}`;
+			const label = `U+${char.codePointAt(0).toString(16)} in ${field}`;
 			const result = assertRefused(fx.container, fx.root, ["init", "--from", from], "code");
 			assert.match(result.text, /bidi control or a zero-width character/, label);
 			assertRefused(fx.container, fx.root, ["init", "--from", from, "--dry-run"], "code");
