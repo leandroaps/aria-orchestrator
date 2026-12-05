@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 // Built by `npm run build`, which `npm test` runs first (pretest).
@@ -13,28 +13,29 @@ const RELEASE = {
 	url: "https://github.com/leandroaps/aria-orchestrator/releases/tag/v0.1.0",
 	prerelease: false,
 };
-const page = (options = {}) => render({ locale: "en-US", releases: [], tokens, ...options });
+// The plugin data the Overview reads (the hook count of section 03).
+const plugin = { groups: [], agents: [], hooks: [{}, {}, {}, {}], workflows: [] };
+const page = (options = {}) => render({ locale: "en-US", releases: [], tokens, plugin, ...options });
 const section = (html, id) => html.match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`))[0];
 
-test("signature copy, in English in every locale", () => {
+test("brand copy stays in English in every locale: meaning, descriptor and slogan", () => {
 	for (const { code } of LOCALES) {
 		const html = page({ locale: code });
-		assert.match(html, /<h1>ARIA<\/h1>/);
-		for (const text of ["Agentic SDLC Orchestrator", "Complexity orchestrated.", "Simplicity delivered."]) {
+		for (const text of ["Agentic Reasoning and Intelligent Automation", "Agentic SDLC Orchestrator", "Complexity orchestrated. Simplicity delivered."]) {
 			assert.ok(html.includes(text), `${code}: ${text}`);
 		}
+		const logo = html.indexOf('class="hero-mark logo"');
+		const meaning = html.indexOf("Agentic Reasoning and Intelligent Automation");
+		const descriptor = html.indexOf('<p class="descriptor">');
+		assert.ok(logo > 0 && meaning > logo && descriptor > meaning, `${code}: logo, then meaning, then descriptor`);
 	}
 });
 
-test("the name's meaning sits right under it, before the descriptor, in every locale", () => {
-	for (const { code } of LOCALES) {
-		const html = page({ locale: code });
-		const name = html.indexOf("<h1>ARIA</h1>");
-		const meaning = html.indexOf('<p class="expansion">Agentic Reasoning and Intelligent Automation</p>');
-		const descriptor = html.indexOf('<p class="descriptor">');
-		assert.ok(name > html.indexOf('class="logo"'), code);
-		assert.ok(meaning > name && meaning < descriptor, `${code}: name, then meaning, then descriptor`);
-	}
+test("the hero headline is translated and has one h1", () => {
+	assert.match(page(), /<h1 id="hero-title" class="display hero-title">Agents follow the process\. <em>Code makes sure\.<\/em><\/h1>/);
+	assert.ok(page({ locale: "pt-BR" }).includes("<em>O código garante.</em>"));
+	assert.ok(page({ locale: "es-ES" }).includes("<em>El código lo garantiza.</em>"));
+	for (const { code } of LOCALES) assert.equal(page({ locale: code }).match(/<h1\b/g).length, 1, code);
 });
 
 test("without a release, install shows unpinned commands and no release line", () => {
@@ -51,15 +52,18 @@ test("with a release, the marketplace command is pinned to its tag", () => {
 	assert.ok(install.includes("Pinned to the latest release, v0.1.0."));
 });
 
-test("install on the Overview: the two commands, then a link to the full setup", () => {
+test("install on the Overview: the two commands, a link to the full setup and a copy button holding them", () => {
 	const install = section(page({ releases: [RELEASE] }), "install");
 	assert.ok(install.includes("/plugin install aria-orchestrator@aria"));
-	assert.ok(install.indexOf('href="/setup/"') > install.indexOf("<pre>"));
+	assert.ok(install.includes('href="/setup/"'));
+	assert.ok(
+		install.includes('data-copy="/plugin marketplace add leandroaps/aria-orchestrator#v0.1.0\n/plugin install aria-orchestrator@aria"'),
+	);
 });
 
 test("how it works: five named steps, translated", () => {
 	const how = section(page(), "how");
-	const names = [...how.matchAll(/<span class="name">([^<]+)<\/span>/g)].map((match) => match[1]);
+	const names = [...how.matchAll(/<span class="display name">([^<]+)<\/span>/g)].map((match) => match[1]);
 	assert.deepEqual(names, ["Spec", "Plan", "Approval", "Build", "Review"]);
 	assert.ok(section(page({ locale: "pt-BR" }), "how").includes("Aprovação"));
 	assert.ok(section(page({ locale: "es-ES" }), "how").includes("Aprobación"));
@@ -107,14 +111,13 @@ test("html lang, hreflang alternates and canonical per locale", () => {
 	}
 });
 
-test("controls: language links mark the current page, and the theme button", () => {
+test("controls: language links mark the current page", () => {
 	const html = page({ locale: "pt-BR" });
 	const controls = html.match(/<nav class="controls"[\s\S]*?<\/nav>/)[0];
 	assert.match(controls, /<a href="\/pt-br\/" hrefLang="pt-BR" lang="pt-BR" aria-current="page"[^>]*>PT<\/a>/);
 	assert.match(controls, /<a href="\/" hrefLang="en-US" lang="en-US"[^>]*>EN<\/a>/);
 	assert.match(controls, /<a href="\/es\/" hrefLang="es-ES" lang="es-ES"[^>]*>ES<\/a>/);
 	assert.equal((controls.match(/aria-current/g) ?? []).length, 1);
-	assert.match(controls, /<button type="button" id="theme-toggle"[^>]*data-label-light="Tema claro" data-label-dark="Tema escuro"/);
 });
 
 test("exactly one inline script, in head, with no src, fetch or URL", () => {
@@ -124,7 +127,7 @@ test("exactly one inline script, in head, with no src, fetch or URL", () => {
 	assert.equal(scripts[0][1].trim(), "");
 	assert.doesNotMatch(scripts[0][2], /fetch|XMLHttpRequest|http/);
 	assert.ok(html.indexOf("<script") < html.indexOf("</head>"));
-	assert.match(scripts[0][2], /localStorage/);
+	assert.match(scripts[0][2], /clipboard/);
 });
 
 test("no external origin except github.com links and the canonical domain", () => {
@@ -144,26 +147,35 @@ test("footer has the author mark and the locale's text", () => {
 	assert.ok(footer.includes('href="https://github.com/leandroaps/aria-orchestrator"'));
 });
 
-test("only the logo is preloaded, not the footer image", () => {
+test("preloads stay on the site: the logo and the first screen's fonts", () => {
 	const preloads = [...page().matchAll(/<link rel="preload"[^>]*>/g)].map((match) => match[0]);
-	assert.deepEqual(preloads, ['<link rel="preload" as="image" href="/aria-mark.svg"/>']);
+	assert.ok(preloads.includes('<link rel="preload" as="image" href="/aria-mark.svg"/>'));
+	const fonts = preloads.filter((link) => link.includes('as="font"'));
+	assert.equal(fonts.length, 3);
+	for (const link of fonts) assert.match(link, /href="\/fonts\/[\w-]+\.woff2"/);
+	assert.ok(!preloads.some((link) => link.includes("author-mark")));
 });
 
-test("the theme button names the action and has no pressed state", () => {
-	// The label already says what a click does ("Dark theme" while light is
-	// showing); aria-pressed on top of it would contradict the label.
+test("provenance counts the hooks the plugin ships", () => {
+	assert.match(section(page(), "made"), /<p class="display stat-value">4<\/p>/);
+});
+
+test("dark only: no theme toggle, one theme colour, colour-scheme dark", () => {
 	const html = page();
-	const button = html.match(/<button[^>]*id="theme-toggle"[^>]*>/)[0];
-	assert.doesNotMatch(button, /aria-pressed/);
-	assert.doesNotMatch(html.match(/<script>([\s\S]*?)<\/script>/)[1], /aria-pressed/);
+	assert.ok(!html.includes("theme-toggle"));
+	assert.equal(html.match(/<meta name="theme-color"/g).length, 1);
+	assert.ok(html.includes('<meta name="color-scheme" content="dark"/>'));
+	const css = readFileSync(join(import.meta.dirname, "..", "src", "styles.css"), "utf8");
+	assert.doesNotMatch(css, /prefers-color-scheme|data-theme/);
 });
 
-// On a phone <main> spans the width and was painted over the absolutely
-// positioned controls, so a click on the theme button or a language link
-// landed on <main>.
-test("the language and theme controls stack above main", () => {
+test("fonts are self-hosted: every @font-face points at /fonts, and each file exists", () => {
 	const css = readFileSync(join(import.meta.dirname, "..", "src", "styles.css"), "utf8");
-	const controls = css.match(/\n\.controls \{[^}]*\}/)[0];
-	assert.match(controls, /position: absolute;/);
-	assert.match(controls, /z-index: [1-9]\d*;/);
+	const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1]);
+	assert.ok(urls.length >= 7);
+	for (const url of urls) {
+		assert.match(url, /^\/fonts\/[\w-]+\.woff2$/);
+		assert.ok(existsSync(join(import.meta.dirname, "..", "public", url)), url);
+	}
+	assert.doesNotMatch(css, /@import|googleapis|gstatic/);
 });

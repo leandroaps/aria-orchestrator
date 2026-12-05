@@ -1,113 +1,102 @@
 {
-  "description": "O ARIA simplifica o ciclo de vida do desenvolvimento de software com orquestração inteligente de múltiplos agentes.",
-  "how": {
-    "title": "Como funciona",
-    "steps": [
-      {
-        "name": "Spec",
-        "text": "Você descreve a mudança em critérios de aceitação numerados e tarefas, cada uma de um agente."
-      },
-      {
-        "name": "Plano",
-        "text": "O ARIA confronta a spec com o código e monta o plano; a segurança revisa quando código sensível é tocado."
-      },
-      {
-        "name": "Aprovação",
-        "text": "Nada roda até você clicar para aprovar o plano. Um \"sim\" digitado não aprova nada."
-      },
-      {
-        "name": "Execução",
-        "text": "Cada agente escreve só nos próprios caminhos. Os hooks negam todo o resto."
-      },
-      {
-        "name": "Revisão",
-        "text": "As verificações de cada tarefa rodam de novo sobre a mudança real antes do aceite, e uma revisão final fecha a execução."
-      }
-    ]
-  },
-  "install": {
-    "title": "Instalação",
-    "requirements": "Requer Claude Code, Node.js 24 e git. O GitHub CLI (gh) é usado para pull requests.",
-    "intro": "No Claude Code:",
-    "latest": "Fixado na release mais recente, {tag}.",
-    "firstSteps": "Primeiros passos",
-    "steps": [
-      {
-        "command": "/aria-orchestrator:setup",
-        "text": "Configure o repositório: o ARIA propõe os agentes e os caminhos que cada um pode escrever, e grava o aria.config.json só depois que você confirma."
-      },
-      {
-        "command": "/aria-orchestrator:spec",
-        "text": "Escreva uma spec: critérios de aceitação numerados e tarefas, cada uma com um dono."
-      },
-      {
-        "command": "/aria-orchestrator:orchestrate <spec>",
-        "text": "Execute. Nada é escrito antes de você aprovar o plano."
-      },
-      {
-        "command": "/aria-orchestrator:help",
-        "text": "Perdido? Lista todos os comandos e o CLI aria."
-      }
-    ],
-    "config": "Configurar um repositório",
-    "fullSetup": "Instalação completa"
-  },
-  "releases": {
-    "title": "Releases",
-    "empty": "Nenhuma release ainda.",
-    "prerelease": "pré-release",
-    "all": "Todas as releases"
-  },
-  "footer": {
-    "repository": "Repositório",
-    "license": "Licença MIT",
-    "author": "Projetado e desenvolvido com ❤️ por Leandro Aparecido de Siqueira. Todos os direitos reservados."
-  },
-  "controls": {
-    "language": "Idioma",
-    "themeToLight": "Tema claro",
-    "themeToDark": "Tema escuro"
-  },
+  "title": "ARIA — Os agentes seguem o processo. O código garante.",
+  "description": "O ARIA é um plugin do Claude Code que impõe spec, plano, aprovação por clique, caminhos próprios e aceite baseado em evidência com código, não com prompts.",
   "nav": {
-    "label": "Páginas",
-    "overview": "Visão geral",
-    "agenticSdlc": "Agentic SDLC",
-    "setup": "Instalação",
-    "skills": "Skills",
-    "english": " (inglês)",
-    "onThisPage": "Nesta página"
+    "label": "Principal",
+    "why": "Por que o ARIA",
+    "how": "Como funciona",
+    "docs": "Docs",
+    "releases": "Releases",
+    "github": "GitHub",
+    "install": "Instalar"
+  },
+  "hero": {
+    "title": "Os agentes seguem o processo.",
+    "emphasis": "O código garante.",
+    "lede": "Pacotes de skills ensinam um agente a trabalhar bem. O ARIA, um plugin do Claude Code, também impõe isso — spec, plano, sua aprovação, caminhos próprios e aceite baseado em evidência.",
+    "start": "Começar →",
+    "how": "Como funciona"
   },
   "why": {
-    "title": "Por que o ARIA",
-    "text": "Pacotes de skills ensinam um agente a trabalhar bem. O ARIA também impõe o processo com código:",
-    "points": [
-      "uma máquina de estados decide qual tarefa está pronta;",
-      "um plano é aprovado pelo seu clique, vinculado ao digest do plano, nunca por texto digitado;",
-      "guardas de território bloqueiam escritas fora dos caminhos de cada agente;",
-      "uma tarefa é aceita pela mudança que realmente fez, não pelo que o agente afirma;",
-      "um gate antes do push roda as verificações que o CI rodaria."
+    "label": "Por que o ARIA",
+    "title": "Prompts pedem. O ARIA impõe.",
+    "lede": "Cinco regras que vivem no código, então valem em todo run — diga o agente o que disser.",
+    "rules": [
+      { "key": "máquina de estados", "title": "Pronta é pronta", "text": "Uma máquina de estados decide qual tarefa está pronta — não o agente." },
+      { "key": "aprovação", "title": "Seu clique, não um “sim”", "text": "Planos são aprovados por um clique vinculado ao digest do plano. Texto digitado não aprova nada." },
+      { "key": "território", "title": "Só os próprios caminhos", "text": "Guardas bloqueiam escritas fora dos caminhos de cada agente." },
+      { "key": "aceite", "title": "Evidência acima de alegações", "text": "Uma tarefa é aceita pela mudança que realmente fez, não pelo que o agente diz." },
+      { "key": "pré-push", "title": "O CI antes do CI", "text": "Um gate antes do push roda as mesmas verificações que o CI rodaria." }
+    ]
+  },
+  "how": {
+    "label": "Como funciona",
+    "title": "Da spec à mudança aceita.",
+    "lede": "Cinco passos, e nada roda até você aprovar.",
+    "steps": [
+      { "name": "Spec", "text": "Descreva a mudança como critérios de aceite numerados e tarefas, cada uma com um agente responsável." },
+      { "name": "Plano", "text": "O ARIA confere a spec contra o código e monta o plano; a segurança revisa quando código sensível é tocado." },
+      { "name": "Aprovação", "text": "Nada roda até você clicar para aprovar o plano." },
+      { "name": "Execução", "text": "Cada agente escreve só nos próprios caminhos. Os hooks negam todo o resto." },
+      { "name": "Revisão", "text": "As verificações de cada tarefa rodam de novo na mudança real antes do aceite; uma revisão final fecha o run." }
     ]
   },
   "made": {
-    "title": "Como foi feito",
-    "text": "O ARIA foi extraído do orquestrador que constrói o bernardo-pet e validado em seis specs reais num sandbox. Desde a spec 0004, o ARIA é construído com ele mesmo: cada spec passou pelo próprio plano, aprovação e aceite baseado em evidência.",
-    "validation": "O relatório de validação"
+    "label": "Origem",
+    "title": "Construído com ele mesmo.",
+    "text": "Extraído do orquestrador que constrói o bernardo-pet e validado em seis specs reais num sandbox. Desde a spec 0004, cada spec do ARIA passou pelo próprio plano, aprovação e aceite baseado em evidência.",
+    "specs": "specs reais validadas",
+    "since": "construído com ele mesmo desde a spec",
+    "click": "1 clique",
+    "clickLabel": "para aprovar um plano",
+    "hooks": "hooks vigiam cada chamada de ferramenta",
+    "report": "Ler o relatório de validação →"
   },
-  "cards": {
-    "title": "Saiba mais",
+  "docs": {
+    "label": "Docs",
+    "title": "Saiba mais.",
+    "read": "Ler →",
     "items": [
-      {
-        "title": "Agentic SDLC",
-        "text": "O método: da intenção ao pull request, e o que garante cada passo."
-      },
-      {
-        "title": "Instalação",
-        "text": "Instale o plugin, configure seu repositório e rode sua primeira spec."
-      },
-      {
-        "title": "Skills",
-        "text": "Cada skill, agente, hook e workflow do ARIA, e o que cada um faz."
-      }
-    ]
+      { "title": "Agentic SDLC", "text": "O método: da intenção ao pull request, e o que garante cada passo." },
+      { "title": "Instalação", "text": "Instale o plugin, configure seu repositório e rode sua primeira spec." },
+      { "title": "Skills", "text": "Cada skill, agente, hook e workflow do ARIA, e o que cada um faz." }
+    ],
+    "english": "em inglês",
+    "onThisPage": "Nesta página",
+    "pages": "Docs",
+    "edit": "Editar no GitHub"
+  },
+  "install": {
+    "label": "Instalar",
+    "title": "Rode sua primeira spec hoje.",
+    "intro": "Dois comandos no Claude Code.",
+    "latest": "Fixado na última release, {tag}.",
+    "fullSetup": "Guia completo de instalação →",
+    "copy": "Copiar",
+    "copied": "Copiado ✓"
+  },
+  "releases": {
+    "label": "Releases",
+    "title": "Changelog.",
+    "empty": "Nenhuma release ainda.",
+    "prerelease": "pré-release",
+    "latest": "atual",
+    "all": "Todas as releases →"
+  },
+  "footer": {
+    "tagline": "Um plugin do Claude Code que impõe o processo com código — não com prompts.",
+    "product": "Produto",
+    "docs": "Docs",
+    "project": "Projeto",
+    "repository": "GitHub",
+    "allReleases": "Releases",
+    "validation": "Relatório de validação",
+    "license": "Licença MIT",
+    "latestRelease": "Última release {tag} · {date}",
+    "builtWith": "Construído com ele mesmo desde a spec 0004",
+    "author": "Projetado e desenvolvido com ❤️ por Leandro Aparecido de Siqueira. Todos os direitos reservados."
+  },
+  "controls": {
+    "language": "Idioma"
   }
 }

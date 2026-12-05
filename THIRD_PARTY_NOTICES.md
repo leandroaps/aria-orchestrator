@@ -79,3 +79,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Fonts of the project site
+
+The site at https://aria-orchestrator.dev (`site/`, not part of the plugin)
+serves these fonts from `site/public/fonts/`, as published by Fontsource
+5.3.0, Latin subset only. Each is distributed under the SIL Open Font
+License 1.1, whose full text ships next to the files:
+
+| Font | Weights | License file |
+|---|---|---|
+| Geist (The Geist Project Authors) | 400, 500, 600 | `site/public/fonts/LICENSE-geist.txt` |
+| Geist Mono (The Geist Project Authors) | 400, 500 | `site/public/fonts/LICENSE-geist-mono.txt` |
+| Instrument Serif (The Instrument Serif Project Authors) | 400, 400 italic | `site/public/fonts/LICENSE-instrument-serif.txt` |
