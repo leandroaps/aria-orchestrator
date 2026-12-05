@@ -1,9 +1,9 @@
 # Tasks: plan deadlock check, carried-over tasks and the approval-channel match
 
 **Spec ID:** 0009
-**Status:** Draft
+**Status:** Implemented (run 20261205T144602Z-ac28e2, commit 9494886); every R#.# verified by npm test (498/498). R3 landed by hand outside the run (issue #49) and is pinned by test/tool-guard.test.mjs; R3.2 carries the accepted short-glob residual (design §4, issue #70). Approvals recorded under the 0.2.2 controller go void once this code is installed (node_digest changes every plan digest; fails closed). Final security review: F1 Medium fixed by the Lead outside the run (revert of the .gitignore line, owner's choice to keep .claude/settings.json local now via .git/info/exclude); F2, F3 Low open in issue #72
 
-- [ ] **T1** Write the failing tests for the deadlock rule, carry-over and the approval-channel match (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R3.1, R3.2, R3.3, R3.4
+- [x] **T1** Write the failing tests for the deadlock rule, carry-over and the approval-channel match (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12, R3.1, R3.2, R3.3, R3.4
 
   As in `design.md` §5, with the commands of §3. Build runs at test time in
   a temporary workspace (`.aria/` is git-ignored). Record the red run in the
@@ -23,7 +23,7 @@
     - node --test test/tool-guard.test.mjs
   ```
 
-- [ ] **T2** Implement the deadlock rule and carry-over (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12
+- [x] **T2** Implement the deadlock rule and carry-over (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R2.8, R2.9, R2.10, R2.11, R2.12
 
   As in `design.md` §1, R1 and R2 (including step 0, the stored
   `plan.json`). Its check runs only the test files of its own change.
@@ -46,7 +46,7 @@ tests in `test/tool-guard.test.mjs` (issue #49; `hooks/tool-guard.mjs`
 check pins the R3 tests at acceptance; the closing security review judges
 R3 against design §3.
 
-- [ ] **T4** Point the cancel-and-recreate procedure at `--carry`, and the CHANGELOG (`content`) → R2.1
+- [x] **T4** Point the cancel-and-recreate procedure at `--carry`, and the CHANGELOG (`content`) → R2.1
 
   `skills/orchestrate/SKILL.md`, section "Cancelling a superseded run":
   after a cancel, re-create with `aria run create <spec> --carry <run-id>`;
@@ -80,8 +80,8 @@ R3 against design §3.
 
 ## Done criteria
 
-- [ ] Every R#.# verified by `npm test`.
-- [ ] `security` reviewed the change (impact rule `plugin-guard-code`),
+- [x] Every R#.# verified by `npm test`.
+- [x] `security` reviewed the change (impact rule `plugin-guard-code`),
   including that R3 denies everything in §3.
-- [ ] `Status:` updated in the three files (by the Lead at close-out).
+- [x] `Status:` updated in the three files (by the Lead at close-out).
 - [ ] The draft pull request marked ready for review.

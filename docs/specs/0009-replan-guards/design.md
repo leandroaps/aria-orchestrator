@@ -1,7 +1,7 @@
 # Design: plan deadlock check, carried-over tasks and the approval-channel match
 
 **Spec ID:** 0009
-**Status:** Draft
+**Status:** Implemented (run 20261205T144602Z-ac28e2, commit 9494886); every R#.# verified by npm test (498/498). R3 landed by hand outside the run (issue #49) and is pinned by test/tool-guard.test.mjs; R3.2 carries the accepted short-glob residual (design §4, issue #70). Approvals recorded under the 0.2.2 controller go void once this code is installed (node_digest changes every plan digest; fails closed). Final security review: F1 Medium fixed by the Lead outside the run (revert of the .gitignore line, owner's choice to keep .claude/settings.json local now via .git/info/exclude); F2, F3 Low open in issue #72
 
 ## 1. Approach
 
