@@ -37,7 +37,7 @@ to work well. ARIA also **enforces** the process with code:
 
 ## Status
 
-v0.2.1. Extracted from the orchestrator that runs
+v0.2.2. Extracted from the orchestrator that runs
 [bernardo-pet](https://github.com/leandroaps/bernardo-pet) (see
 [`docs/plan/0001-extraction.md`](docs/plan/0001-extraction.md)), validated
 on six real specs in a sandbox
