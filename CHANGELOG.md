@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- The project site takes the "ARIA Page Refreshed" layout designed in
+  Lovable: a sticky header, Instrument Serif headlines, numbered sections
+  and a columned footer, on every page; dark only. The Overview keeps its
+  English, Brazilian Portuguese and Spanish versions. Fonts are self-hosted,
+  so the site still makes no third-party request.
+
 ### Fixed
 
 - The `plugin-guard-code` impact rule in this repository's

@@ -499,3 +499,37 @@ four generated sections:
 
 Component split; exact CSS and breakpoint; the diagram's technique; the
 frontmatter parser or a YAML dependency; how heading ids are generated.
+
+## Revision 3 — the "ARIA Page Refreshed" layout (2026-12-04)
+
+The owner designed a new home page in Lovable (project "ARIA Page
+Refreshed") and asked for the site to match it exactly. Read through the
+Lovable MCP (`src/routes/index.tsx`, `src/styles.css`) and translated from
+Tailwind to the site's plain CSS.
+
+**Owner's decisions (2026-12-04):**
+- The layout applies to the whole site: the Overview is the Lovable page;
+  Agentic SDLC, Setup and Skills get the same header, fonts, colours and
+  footer, with their section nav inside the page. This replaces Revision 2's
+  left sidebar.
+- Dark only. The light theme and the theme toggle are removed.
+- The Overview stays in English, Brazilian Portuguese and Spanish, with the
+  new copy translated and EN/PT/ES in the header.
+
+**Calls made to keep the anti-goals (the owner can change any of them):**
+- The Lovable page loads Geist, Geist Mono and Instrument Serif from Google
+  Fonts. They are self-hosted under `site/public/fonts/` (Fontsource 5.3.0,
+  OFL-1.1, Latin subset), so the browser still makes no third-party request.
+- The Copy button works through the one inline script, which now holds only
+  the copy handler; without JavaScript the button stays hidden.
+- Releases and the footer's latest release come from the GitHub API, as
+  before, instead of the dates written into the Lovable page.
+- "Since spec 0004, every ARIA change…" became "every ARIA spec": the site,
+  release and config pull requests did not go through a run.
+- The provenance tile "0 writes outside owned paths" became the number of
+  hooks the plugin ships, read from `hooks/hooks.json`: the hooks are
+  operational controls, not a sandbox, so the zero was not a claim the code
+  proves.
+- The brand copy (the name's meaning, "Agentic SDLC Orchestrator" and the
+  slogan) stays in English in every locale, and the owner's author line
+  stays in the footer.

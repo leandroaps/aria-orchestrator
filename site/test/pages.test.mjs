@@ -12,12 +12,22 @@ const dist = (relative) => readFileSync(new URL(`../dist/${relative}`, import.me
 const ALL = ["index.html", "pt-br/index.html", "es/index.html", "agentic-sdlc/index.html", "setup/index.html", "skills/index.html"];
 const DOCS = ["agentic-sdlc", "setup", "skills"];
 
-test("every page has the sidebar with the four pages and exactly one current page", () => {
+test("every page has the header and footer, linking the Overview's sections and the three doc pages", () => {
 	for (const file of ALL) {
 		const html = dist(file);
-		const nav = html.match(/<ul class="pages">[\s\S]*?<\/nav>/)[0];
-		for (const href of ["/agentic-sdlc/", "/setup/", "/skills/"]) assert.ok(nav.includes(`href="${href}"`), `${file}: ${href}`);
-		assert.equal(nav.match(/aria-current="page"/g).length, 1, file);
+		const header = html.match(/<header class="site-header"[\s\S]*?<\/header>/)[0];
+		for (const id of ["why", "how", "docs", "releases", "install"]) assert.match(header, new RegExp(`href="(/|/pt-br/|/es/)#${id}"`), `${file}: #${id}`);
+		const footer = html.match(/<footer[\s\S]*<\/footer>/)[0];
+		for (const href of ["/agentic-sdlc/", "/setup/", "/skills/"]) assert.ok(footer.includes(`href="${href}"`), `${file}: ${href}`);
+	}
+});
+
+test("each doc page lists the three doc pages, with exactly one current", () => {
+	for (const id of DOCS) {
+		const nav = dist(`${id}/index.html`).match(/<ul class="pages">[\s\S]*?<\/nav>/)[0];
+		for (const href of ["/agentic-sdlc/", "/setup/", "/skills/"]) assert.ok(nav.includes(`href="${href}"`), `${id}: ${href}`);
+		assert.equal(nav.match(/aria-current="page"/g).length, 1, id);
+		assert.ok(nav.includes(`href="/${id}/" aria-current="page"`), id);
 	}
 });
 
@@ -39,8 +49,8 @@ test("every page keeps exactly one inline script and no external one", () => {
 	}
 });
 
-test("the sidebar anchors of each page point at headings that exist on it", () => {
-	for (const file of ALL) {
+test("the section anchors of each doc page point at headings that exist on it", () => {
+	for (const file of DOCS.map((id) => `${id}/index.html`)) {
 		const html = dist(file);
 		const anchors = [...(html.match(/<ol class="anchors"[\s\S]*?<\/ol>/)?.[0] ?? "").matchAll(/href="#([^"]+)"/g)];
 		assert.ok(anchors.length > 0, file);
