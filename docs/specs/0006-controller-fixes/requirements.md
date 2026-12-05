@@ -69,6 +69,15 @@ a refused first handoff can hit them.
   are chained with `depends_on`, and the Lead may run it under the manual
   protocol, as in spec 0005's last run.
 
+## Divergence
+
+Issue #47 replaces R2.4 and R2.6: `aria-execute` no longer has the `start`
+control step copy `previous_findings` (a model transcribing text a worker
+influenced), and its schema no longer asks for them. `aria run start` keeps
+returning them (R2.2, R2.3) and also stores them in the task state, and a
+retry's worker prompt tells the worker to read them there with the Read
+tool, as data. R2.4 and R2.6 above are kept as written.
+
 ## 6. Open questions
 
 - None.

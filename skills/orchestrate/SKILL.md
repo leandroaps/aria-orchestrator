@@ -201,8 +201,9 @@ aria run fail <run-id> <task> --category <category> --repro <case>
 ### 9–10. Attempt limit and escalation
 
 The same defect (same requirement and reproduction, not just the same task)
-gets at most three automatic cycles; the third `fail` blocks the run. Stop
-and escalate to the owner. Escalate at once, without waiting for a third
+gets at most three automatic cycles; the third `fail` blocks the run. A task
+is also blocked at its fifth failure, whatever the defects. Stop and escalate
+to the owner. Escalate at once, without waiting for a third
 failure, on:
 
 - a business rule the spec does not cover, or a scope change;

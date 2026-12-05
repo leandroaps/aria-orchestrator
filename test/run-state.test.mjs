@@ -32,6 +32,7 @@ import {
 	readManifest,
 	readiness,
 	recordApproval,
+	MAX_TASK_FAILURES,
 	recordDefect,
 	recoverLock,
 	releaseLock,
@@ -500,6 +501,31 @@ test("the third failure of the same defect blocks", (t) => {
 	assert.equal(third.decision, "blocked");
 	assert.equal(third.attempts, 3);
 	assert.equal(taskIsBlockedByDefects(root, runId, "T1").length, 1);
+});
+
+// #45: a worker that varies the text a finding quotes gets a new defect key
+// each attempt; the task's own limit still stops it.
+test("the fifth failure of one task blocks it, whatever the defect keys", (t) => {
+	const root = workspace(t);
+	const { run_id: runId } = newRun(root);
+	const defect = (n) => ({
+		task: "T1",
+		owner: "backend",
+		category: "missing_evidence",
+		reproduction: `handoff marks R9.${n}, which does not belong to T1`,
+		changeDigest: `change-${n}`,
+	});
+	for (let n = 1; n < MAX_TASK_FAILURES; n += 1) {
+		assert.equal(recordDefect(root, runId, defect(n)).decision, "route_to_owner", `failure ${n}`);
+	}
+	assert.equal(taskIsBlockedByDefects(root, runId, "T1").length, 0);
+	const last = recordDefect(root, runId, defect(MAX_TASK_FAILURES));
+	assert.equal(last.decision, "blocked");
+	assert.match(last.reason, /across its defects/);
+	assert.equal(taskIsBlockedByDefects(root, runId, "T1").length, MAX_TASK_FAILURES);
+	// Another task's count is its own.
+	assert.equal(recordDefect(root, runId, { ...defect(1), task: "T2" }).decision, "route_to_owner");
+	assert.equal(taskIsBlockedByDefects(root, runId, "T2").length, 0);
 });
 
 test("two failures in a row with the same content block before the third", (t) => {
