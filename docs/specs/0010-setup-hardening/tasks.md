@@ -3,11 +3,34 @@
 **Spec ID:** 0010
 **Status:** Draft
 
+Every handoff's `evidence` has one key per requirement marked `ok`, each
+the exact R#.# string, with the test or command that proves it:
+`{"R1.1": "...", "R1.2": "..."}`. Ranges, groups and wildcards are
+refused (spec 0006 R2.1; the installed plugin 0.1.0 does not yet say so).
+
 - [ ] **T1** Write the failing tests for the `aria init` and `setup` fixes (`test`) → R1.1, R1.2, R1.3, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2
 
   As in `design.md` §2. Build every fixture at test time in a temporary
   workspace, as the existing tests in `test/init-cli.test.mjs` do. Record
   the red run in the handoff.
+
+  **Rework (owner decision, after run 20261205T021914Z-fe3552).** The
+  tests landed in commit `021bfc0` (that run's T1, accepted). Its T2 was
+  blocked by two defects in them, not in the implementation; this run's
+  T1 fixes only those, in `test/init-cli.test.mjs`, and changes no
+  assertion's intent:
+  1. The `failingWrite` helper registers `t.after(() => chmodSync(agents,
+     0o755))` after the fixture's cleanup, which has already removed the
+     directory, so the hook throws ENOENT (R2.2 to R2.5 tests). Restore the
+     mode before the cleanup runs, or skip the restore when the directory
+     is gone.
+  2. The R3.4 "unknown keys under one parent" test looks for
+     `did you mean "allowedPaths"` in the `--json` output, where
+     `JSON.stringify` escapes the quotes. Parse the JSON and check the
+     problem string instead.
+  The handoff records the run of `node --test test/init-cli.test.mjs`
+  before and after the fix: the R2.2 to R2.5 and R3.4 tests must fail on
+  the missing implementation, not on ENOENT or quote escaping.
 
   ```yaml task-meta
   id: T1
@@ -26,6 +49,12 @@
   `test/setup-skill.test.mjs`, whose R4 tests stay red until T3: T2 may
   edit `bin/aria.mjs`, which also holds the approval, accept and gate
   commands (pre-dispatch security finding S0010-PLAN-2).
+
+  The implementation of the blocked run's T2 is saved, not committed, in
+  `.aria/0010-T2.patch` (455 of 458 tests green, the 3 red ones being T1's
+  defects). Apply it with `git apply .aria/0010-T2.patch` and review it
+  against `design.md` rather than rewriting it; build U+2028 and U+2029
+  with escapes, never raw characters, as the patch does.
 
   ```yaml task-meta
   id: T2
