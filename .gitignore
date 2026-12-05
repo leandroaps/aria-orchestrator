@@ -3,4 +3,3 @@ node_modules/
 .DS_Store
 *.log
 .claude/settings.local.json
-.claude/settings.json
