@@ -57,11 +57,17 @@ is a task whose `verification` contains the command `npm test`.
 - **R2.4** IF a carried task's `task-meta` (owner, `depends_on`, `allowed_paths`, `verification`) or its cited requirements differ between the old run's plan and the new spec, THEN the new run SHALL leave that task pending.
 - **R2.5** WHEN `aria run plan` presents a run with carried tasks, it SHALL list each carried task with the run it came from, and the plan digest SHALL cover the carried set.
 - **R2.6** WHEN a task is carried, the new run's events SHALL record a `task_carried` event with the task, the source run and the accepted digest.
+- **R2.7** IF the source run's stored plan does not match the plan digest its approval recorded in the approval registry, or the source run has no such stored plan, THEN `aria run create --carry` SHALL carry no task from it (fail closed).
+- **R2.8** IF a task of the source run has no `task_completed` event, or its recorded evidence did not pass on the tree it was accepted at, THEN the new run SHALL leave that task pending.
+- **R2.9** IF a changed path in a source task's record is absolute or contains a `..` component, THEN the new run SHALL leave that task pending.
+- **R2.10** The new run SHALL count a carried task as accepted only while it is in the approved contract's carried list with the same source run and accepted tree, and its files still have the accepted content at `HEAD` when readiness and `run close` are checked.
+- **R2.11** IF a source task's `end_tree`, or the `tree` of its evidence, is not a full hexadecimal object id naming a tree object in the repository, or any git call made to decide its carry fails, THEN the new run SHALL leave that task pending; no value read from run state SHALL reach git as an option.
+- **R2.12** WHEN `aria run create --carry` finds a task otherwise carriable, it SHALL run that task's `verification` at `HEAD` and carry the task only if every command passes; otherwise the task stays pending.
 
 ### R3. As the Lead, I want the tool guard to deny the approval channel and nothing else, so that test commands are not refused
 
 - **R3.1** IF a Bash command names `prompt-hook.mjs`, `question-hook.mjs`, `approval-registry.mjs` or `approval-events.jsonl` as a path or as a path's last component, THEN the tool guard SHALL deny it.
-- **R3.2** IF a Bash command names the approval channel through a glob, a variable or a quoted fragment that can expand to one of the R3.1 names (for example `approval-ev*`, `prompt-h?ok`), THEN the tool guard SHALL deny it.
+- **R3.2** IF a Bash command names the approval channel through a glob, a variable or a quoted fragment that can expand to one of the R3.1 names (for example `approval-ev*`, `prompt-h?ok`), THEN the tool guard SHALL deny it, except a glob that keeps fewer than three characters of fixed text (for example `hooks/q*`): that residual is accepted in design §4 and tracked for a follow-up spec.
 - **R3.3** WHEN a Bash command names only test files such as `test/prompt-hook.test.mjs` or `test/question-hook.test.mjs`, and nothing R3.1 or R3.2 denies, the tool guard SHALL NOT deny it for the approval channel.
 - **R3.4** Every command the approval-channel rule denies before this spec, other than those of R3.3, SHALL still be denied (regression list in design §3).
 
@@ -81,9 +87,9 @@ is a task whose `verification` contains the command `npm test`.
 1. R1 knows tests only through the owner `test`. A project whose test
    writer has another name gets no R1 finding. Acceptable for now, or should
    the config name the test agent?
-2. R2.1 compares file content at `HEAD`. Should a carried task also require
-   that its verification still passes at `HEAD` (cost: one more run of each
-   check at create time)?
+2. ~~R2.1 compares file content at `HEAD`. Should a carried task also require
+   that its verification still passes at `HEAD`?~~ Decided by the owner
+   (2026-12-05, after security pre-review SEC-0009-P3): yes, R2.12.
 
 ## 7. Evidence (from the retro)
 

@@ -24,21 +24,59 @@ plan (T3 full suite with T1, T2, T4 all ancestors) gives none.
 
 ### R2: `aria run create <spec> --carry <run-id>`
 
-In `lib/run-controller.mjs` `createCommand`:
+Today a run stores only `plan_digest` and `approval.tasks_blob` (a
+`git hash-object` without `-w`, so not retrievable), and `planContract`
+always reads `tasks.md` as it is now: there is no old plan to compare with
+(pre-dispatch security review, SEC-0009-2). So, first:
+
+0. **Store the plan.** `aria run create` writes the canonical plan
+   contract to `.aria/runs/<id>/plan.json`, including for each node a
+   `node_digest` (SHA-256 of its canonical `task-meta`, owner and the text
+   of its cited requirements). Its `planDigest` is what the approval
+   records.
+
+In `lib/run-controller.mjs` `createCommand`, with `--carry <run-id>`:
 
 1. Read the source run's manifest: same spec, state `cancelled` or `failed`
    (R2.3).
-2. For each task the source run accepted, read its accepted record (the
-   delta and the content digests the controller stored at `accept`).
-3. Carry it when (a) every changed path has, at `HEAD`, the accepted
-   content (`git show HEAD:<path>` digest equals the stored digest; a
-   deleted path is absent at `HEAD`), (b) the working tree is clean for
-   those paths, and (c) the task's `task-meta` and cited requirements are
-   the same in both plans (R2.1, R2.2, R2.4).
-4. Write the carried task's state as accepted with `carried_from` and append
-   `task_carried` (R2.6).
-5. The plan contract gains a `carried` list (task, source run, accepted
-   digest), so `planDigest` covers it and `run plan` prints it (R2.5).
+2. **Provenance (R2.7, SEC-0009-3).** Run state under `.aria/runs/` can be
+   hand-written by the main session; the approval registry in
+   `<common-dir>/aria` cannot. Require `approvalProvenanceProblems(source)`
+   to be empty, and the digest of the source's `plan.json` to equal the
+   `plan_digest` its registry approval recorded. A source with no
+   `plan.json` (any run created before this spec) carries nothing.
+3. **Per task (R2.8, R2.9, R2.11).** Consider a task only if the source
+   events hold `task_completed` for it and `completionIsValid(source, node,
+   state)` holds: its evidence passed on the tree equal to its `end_tree`.
+   Before any git call, `end_tree` and the evidence `tree` must match
+   `^[0-9a-f]{40}([0-9a-f]{24})?$` and `git cat-file -t` must say `tree`
+   (SEC-0009-P2: a value such as `--output=<file>` would otherwise reach
+   `git diff` as an option); pass `--end-of-options` where git takes it.
+   Reject a delta path that is absolute or has a `..` component. Any git
+   error means "not carried" (SEC-0009-P5).
+4. Carry it when (a) every changed path has, at `HEAD`, the content it had
+   at `end_tree` (`git rev-parse <end_tree>:<path>` equals
+   `git rev-parse HEAD:<path>`; a deleted path is absent at both), (b) the
+   working tree is clean for those paths, and (c) its `node_digest` in the
+   source `plan.json` equals the new plan's (R2.1, R2.2, R2.4). Paths go
+   to `hardenedGit` only as argv elements, never in a shell string
+   (SEC-0009-6). Absence is established with `git ls-tree` on a tree
+   object already confirmed by step 3, never inferred from a failed
+   `rev-parse` (SEC-0009-P5).
+4b. **Re-verify (R2.12, owner's decision on open question 2).** Run the
+   task's `verification` at `HEAD` the way `accept` runs it, on a snapshot
+   of the tree; carry only if every command passes. Evidence files of the
+   source run are hand-writable, so they decide only which tasks are
+   candidates, never alone that a task is done (SEC-0009-P3).
+5. Write the carried task's state as accepted with `carried_from` and
+   `end_tree`, and append `task_carried` (R2.6).
+6. The plan contract gains a `carried` list (task, source run, `end_tree`),
+   so `planDigest` covers it and `run plan` prints it (R2.5).
+7. **Counting a carried task (R2.10).** `completionIsValid`, readiness and
+   `closeCommand` accept a carried task only when it is in the approved
+   contract's `carried` list with the same source run and `end_tree`, and
+   re-check 4(a) against `HEAD` each time. `carried_from` on its own never
+   makes a task accepted.
 
 ### R3: the approval-channel match in `hooks/tool-guard.mjs`
 
@@ -114,6 +152,23 @@ test/question-hook.test.mjs`.
   guard too. The real fix belongs outside the channel rule: deny any Bash
   operand that resolves into `.git/` or `<common-dir>/aria`, for every
   command, not only the writers the guard parses. Left for a later spec.
+- **R3 accepted residual (pre-dispatch security review of 0009,
+  SEC-0009-4, Medium).** A short glob that expands to exactly one channel
+  file keeps fewer than three fixed characters and passes both layers:
+  `node hooks/q*` (only `question-hook.mjs` matches), `hooks/pr*`. Not a
+  regression: the old substring regex allowed it too, so R3.4 holds, but
+  R3.2's text is not fully met. Follow-up, with the residual above: for a
+  glob component whose literal directory prefix exists (`hooks/`, `lib/`,
+  `<common-dir>/aria`), expand it with `readdirSync` and deny when any
+  match is a channel file.
+- **Accepted risk (SEC-0009-6, Low).** `aria run create` is not in
+  `LEAD_ONLY_RUN`, so a subagent can create a run with `--carry`. The
+  owner's click still gates it. Adding `create` to `LEAD_ONLY_RUN` is a
+  `hooks/` change outside this plan; left for the follow-up guard spec.
+- **Tracked follow-up: issue #70.** The two R3 residuals above,
+  `create` in `LEAD_ONLY_RUN`, and the existing `end_tree` option-injection
+  sink in `lib/run-evidence.mjs` (SEC-0009-P2, outside this plan's paths;
+  R2.11 closes it on the carry path only).
 
 ## 5. Verification
 
@@ -121,4 +176,5 @@ test/question-hook.test.mjs`.
 |---|---|
 | R1.1 to R1.4 | `test/spec-graph.test.mjs`: the 0007 shape gives the finding and a non-zero exit; the 0008 final shape gives none; `run create` refuses on the 0007 shape |
 | R2.1 to R2.6 | `test/run-cli.test.mjs`, in a temporary repository: a cancelled run with T1 accepted and committed carries T1; a changed or uncommitted file keeps it pending; another spec's run or a running run is refused; a changed `task-meta` keeps it pending; `run plan` lists the carried task and the digest changes with the carried set; `task_carried` is in the events |
+| R2.7 to R2.12 | `test/run-cli.test.mjs`, same repository: a source run with no `plan.json`, or a `plan.json` edited after approval, carries nothing; a hand-written `tasks/T1.json` marked completed with no `task_completed` event stays pending; a delta path with `..` stays pending; a carried task whose file changes at `HEAD` after create blocks readiness and `run close`; an `end_tree` of `--output=<tmpfile>` or a non-tree hex id stays pending and `<tmpfile>` is never created; a candidate whose verification fails at `HEAD` stays pending |
 | R3.1 to R3.4 | `test/tool-guard.test.mjs`: every command of §3 |
