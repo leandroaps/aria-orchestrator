@@ -38,7 +38,7 @@
     - node --test test/spec-graph.test.mjs test/run-cli.test.mjs test/cli.test.mjs
   ```
 
-- [ ] **T3** Replace the approval-channel substring match with a token check (`engine`) → R3.1, R3.2, R3.3, R3.4
+- [x] **T3** Replace the approval-channel substring match with a token check (`engine`) → R3.1, R3.2, R3.3, R3.4 — landed by hand, outside a run, with the R3 tests of T1 (issue #49); T1, T2 and T4 still hold R1 and R2
 
   As in `design.md` §1, R3. It loosens a guard: keep every regression case
   of §3 denied.

@@ -305,3 +305,67 @@ test("as a hook: a denial is JSON on stdout, exit 0; Stop and other tools pass t
 	const broken = run({ hook_event_name: "PreToolUse", ...write("src/lib/x.mjs", backend) });
 	assert.match(JSON.parse(broken.stdout).hookSpecificOutput.permissionDecisionReason, /internal error/);
 });
+
+// Spec 0009 R3 (#49): the approval channel is matched per word, not as a
+// substring, so naming its test files is not refused.
+test("R3.1, R3.2, R3.4: every command naming the approval channel is still denied", (t) => {
+	const root = workspace(t);
+	const denied = [
+		"node hooks/prompt-hook.mjs",
+		"cat .git/aria/approval-events.jsonl",
+		"node -e \"import('./lib/approval-registry.mjs')\"",
+		"cd hooks && node question-hook.mjs",
+		"cat approval-ev*",
+		"F=approval-events.jsonl; cat $F",
+		'cat "approval-"events.jsonl',
+		"cat prompt-h?ok",
+		"cat prompt-h?ok.mjs",
+		"cat hooks/*hook.mjs",
+		"cat hooks/{prompt,x}-hook.mjs",
+		"cat {hooks/prompt,x}-hook.mjs",
+		"cat hooks/[p]rompt-hook.mjs",
+		"cat approval-$X.jsonl",
+		"cat prompt\\-hook.mjs",
+		"node --input-type=module < lib/approval-registry.mjs",
+		"node hooks/PROMPT-HOOK.MJS",
+		"cat .git/aria/Approval-Ev*",
+		// Third security review: APFS folds the long s (U+017F) to `s`.
+		"node hooks/que\u017ftion-hook.mjs",
+		"cat .git/aria/approval-event\u017f.jsonl",
+		// Found by the security review of this change: the old substring
+		// match denied each, so R3.4 keeps them denied.
+		"node hooks/${X-question-hook.mjs}",
+		"node hooks/${X:-question-hook.mjs}",
+		"cat hooks/{prompt-hook.mjs,README.md}",
+		"tee -a {.git/aria/approval-events.jsonl,/dev/null}",
+		"F=question-hook; node hooks/$F.mjs",
+		"node hooks/$(echo question-hook).mjs",
+		"ls hooks | grep question-hook | xargs -I% node hooks/%",
+		"find hooks -regex .*question-hook.* -exec node {} ;",
+		"ruby -e \"File.write('.git/aria/approval-events.jsonl', x, mode: 'a')\"",
+		"awk 'BEGIN{print 1 >> \".git/aria/approval-events.jsonl\"}'",
+		"node -e \"import('./lib/approval-registry.mjs?x')\"",
+		"node -e \"import('./lib/approval-registry.mjs#x')\"",
+		"node test/prompt-hook.test.mjs; node hooks/prompt-hook.mjs",
+		// The test-file exemption stripped back off inside the shell.
+		"V=question-hook.test.mjs; node hooks/${V%.test.mjs}.mjs",
+		"V=question-hook.test.mjs; node hooks/${V/.test/}",
+		"node hooks/$(basename question-hook.test.mjs .test.mjs).mjs",
+		"echo question-hook.test.mjs | sed s/.test// | xargs -I% node hooks/%",
+		"node --test test/prompt-hook.test.mjs && node hooks/prompt-hook.mjs",
+	];
+	for (const actor of [{}, backend]) {
+		check(root, denied.map((command) => [command, bash(command, actor), true]));
+	}
+});
+
+test("R3.3: test files and plain globs are not refused for the approval channel", (t) => {
+	const root = workspace(t);
+	check(root, [
+		["the approval tests by name", bash("node --test test/prompt-hook.test.mjs test/question-hook.test.mjs"), false],
+		["a glob over the tests", bash("node --test test/*hook*.test.mjs"), false],
+		["an extension glob", bash("ls hooks/*.mjs"), false],
+		["a variable alone", bash("echo $HOME"), false],
+		["rg with a glob flag", bash("rg foo -g '*.mjs'"), false],
+	]);
+});

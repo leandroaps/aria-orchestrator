@@ -72,6 +72,16 @@ pull request #44.
 - R3.1 is expected to pass before the implementation (0006 already counts
   only running tasks for resources); its test is a regression guard.
 
+## Divergence
+
+Issue #47 replaces R2.1 and R2.2: the worker prompt no longer quotes
+`previous_findings`, so it has no findings block to encode; a retry's worker
+reads them from its task state with the Read tool (see spec 0006's
+divergence note). The one-line encoding R2.1 asked for now applies to the
+handoff that the accept step quotes into the controller's prompt (issue
+#46), written with `\u` escapes in the source (issue #50). R2.1 and R2.2
+above are kept as written.
+
 ## 6. Open questions
 
 - None.

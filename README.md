@@ -140,7 +140,7 @@ dir, so every worktree sees them.
 | `run verify <run-id> <task>` | Runs the task's checks on a snapshot of the current tree |
 | `run accept <run-id> <task> <handoff.json>` | Compares the handoff with the real change, runs the checks, accepts or routes a defect |
 | `run ready <run-id>` | Each task's state and which can be dispatched now |
-| `run fail <run-id> <task> --category <c> --repro <case>` | Records a failure; the third of the same defect blocks the run |
+| `run fail <run-id> <task> --category <c> --repro <case>` | Records a failure; the third of the same defect, or a task's fifth failure, blocks the run |
 | `run resume <run-id>` | Revalidates every task after an interruption |
 | `run recover-lock <key>` | Frees a lock only when its holder provably stopped using it |
 | `run cancel <run-id> --reason <text>` | Ends a superseded run and releases its locks |

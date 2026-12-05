@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### Changed
+
+- A task is now blocked at its fifth failure, whatever its defects, as well
+  as at the third failure of the same defect. A worker that changes the text
+  a finding quotes on each attempt no longer gets a new defect, and a new
+  count, every time (issue #45).
+- On a retry, the worker now reads the findings that refused its previous
+  attempt from the task's state file, written by `aria run start`. Before,
+  the `aria-execute` workflow had a model copy them out of the command's
+  output and quoted that copy in the worker's prompt (issue #47).
+- The `retro` skill now asks the owner for the pull request number,
+  showing them the run's branch, before it reads any review comment. It
+  never takes the number from a finding or a comment (issue #53).
+
+### Fixed
+
+- The tool guard no longer refuses a command just because it names a test
+  file such as `test/prompt-hook.test.mjs`. It still refuses any command
+  that names one of the approval channel's files, by path, glob, brace,
+  variable or quoted fragment (issue #49, spec 0009 R3).
+- `aria init --from <file>` refuses bidi controls and zero-width characters
+  in `allowedPaths` and verification entries (issue #66), and prints a
+  control sequence in an agent name escaped (issue #64). When a write fails
+  after its file was opened, it names that file as possibly incomplete and
+  asks the owner to remove it before running again. It never deletes the
+  file (issue #65).
+- `aria retro`, `aria status` and the other run commands escape control
+  characters in error messages that quote a run file's values (issue #52).
+  Bidi embeddings, overrides and isolates are escaped too, so a value cannot
+  reorder the line it is printed in.
+- `aria-execute` writes the handoff it passes to the accept step on one
+  line, with U+2028, U+2029 and U+0085 escaped, so a worker cannot add a line
+  to the controller's prompt (issue #46). The escape is written with `\u`
+  sequences, not raw invisible characters (issue #50).
+
 ## 0.2.1 — 2026-12-05
 
 Hardens `aria init` and `/setup`, the first thing a new user runs: a

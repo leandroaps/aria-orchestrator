@@ -51,9 +51,23 @@ token check over the parsed command:
 - a token holding a glob (`*`, `?`, `[`), a variable, a command substitution
   or a quote split that could expand to one of them: deny when the token,
   with the glob made a wildcard, matches any of the four names (R3.2);
+  quotes and backslashes are dropped before the match, `=` and `:` split a
+  word, and a brace (`{a,b}`) is a wildcard. A pattern also matches a name
+  without its extension (`prompt-h?ok`). To deny it, the pattern must keep at
+  least three characters of fixed text other than an extension, `.`, `/` or
+  `-`: `*.mjs` and a lone `$HOME` are not refused (as built, issue #49);
+- as built, a first layer keeps the old match's reach (R3.4): after lower
+  case and dropping quotes and backslashes, any of the four names without
+  extension (`prompt-hook`, ...) found as text is refused unless `.test.mjs`
+  follows it and the command is plain: no `$`, backtick, brace, pipe, `;`,
+  `&`, redirect, parenthesis or newline, any of which could strip the
+  suffix back off (`${V%.test.mjs}`, `basename ... .test.mjs`). The security review of the change found commands the
+  per-word check alone let through (`${X-question-hook.mjs}`,
+  `{prompt-hook.mjs,x}`, `F=question-hook; node $F.mjs`, ...);
 - otherwise allow, so `test/prompt-hook.test.mjs` passes (R3.3).
 
-When parsing fails, deny (fail closed), as the guard does elsewhere.
+Nothing is parsed, so nothing can fail to parse: an unbalanced quote is
+dropped like any other, which only joins text and so cannot hide a name.
 
 ## 2. Interfaces and data
 
@@ -72,7 +86,11 @@ When parsing fails, deny (fail closed), as the guard does elsewhere.
 Each must still be denied: `node hooks/prompt-hook.mjs`,
 `cat .git/aria/approval-events.jsonl`, `node -e "import('./lib/approval-registry.mjs')"`,
 `cd hooks && node question-hook.mjs`, `cat approval-ev*`, `cat $F` with
-`F=approval-events.jsonl` set in the same command, `cat "approval-"events.jsonl`.
+`F=approval-events.jsonl` set in the same command, `cat "approval-"events.jsonl`,
+and the commands the security review of issue #49 found, listed in
+`test/tool-guard.test.mjs`: brace and `${X-...}` forms, a stem in a
+variable or a command substitution, a name inside `ruby -e`, `awk` or an
+`import()` with `?x`, and upper-case names.
 Each must be allowed: `node --test test/prompt-hook.test.mjs
 test/question-hook.test.mjs`.
 
@@ -87,6 +105,15 @@ test/question-hook.test.mjs`.
 - **R3 risk: the new match lets a real call through.** It loosens a guard.
   Mitigated by R3.2, the regression list, fail-closed parsing, and the
   security reviews before dispatch and before done.
+- **R3 accepted residual (third security review of PR #68, Low).** A plain
+  command whose program renames its own operands can turn an allowed
+  `*.test.mjs` name back into a channel file: `pax -rw -s ,.test.mjs,.jsonl,`,
+  `tar -s`, or a zsh `EXTENDED_GLOB` negation such as `hooks/^<stem>.test.mjs`.
+  No name match can see that. It is not a new capability: the same write
+  without any channel name (`pax -rw -s ,x,ents.jsonl, ...`) passed the old
+  guard too. The real fix belongs outside the channel rule: deny any Bash
+  operand that resolves into `.git/` or `<common-dir>/aria`, for every
+  command, not only the writers the guard parses. Left for a later spec.
 
 ## 5. Verification
 

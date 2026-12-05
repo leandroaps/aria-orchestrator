@@ -470,6 +470,10 @@ test("R1.4, R2.2: the held task restarts, and previous_findings is what accept r
 	assert.equal(retry.code, 0, retry.stdout);
 	assert.equal(retry.json().attempt, 2);
 	assert.deepEqual(retry.json().previous_findings, findings);
+	// #47: the worker reads them from the task state, not from a model's copy.
+	const state = JSON.parse(readFileSync(join(root, ".aria/runs", runId, "tasks/T1.json"), "utf8"));
+	assert.equal(state.attempt, 2);
+	assert.deepEqual(state.previous_findings, findings);
 });
 
 test("R1.5: once the holding task is accepted, the other task of the owner is dispatchable", async (t) => {
@@ -575,7 +579,7 @@ test("R1.2 (0007): stray keys that look like other findings do not change the ca
 
 // Pre-dispatch finding S0007-11: keys with line terminators, built from escapes.
 test("R1.2, R1.3 (0007): stray keys with line terminators are one defect and the third blocks", async (t) => {
-	const keys = ["x\n1", "x\r2", "x 3"];
+	const keys = ["x\n1", "x\r2", "x\u20283"];
 	const { refusals, events } = await refuseWithKeys(t, keys);
 	assert.equal(events.length, 3);
 	assert.equal(new Set(events.map((event) => event.defect_key)).size, 1);

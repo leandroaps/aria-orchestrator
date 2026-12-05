@@ -285,3 +285,21 @@ test("retro --json: R1.10 C1 characters appear as \\u escapes, the output stays 
 	const parsed = JSON.parse(stdout);
 	assert.ok(parsed.defects.find((defect) => defect.task === "T3").findings[0].includes(CSI));
 });
+
+// #52: an error message that quotes a manifest value reaches the terminal
+// escaped, in `aria retro` and in `aria status`.
+test("#52: a control sequence in a manifest's state is escaped in retro and status errors", (t) => {
+	const root = workspace(t);
+	const runId = "20261204T140000Z-eeeeee";
+	const state = `x${ESC}]0;owned${ESC}\\ ${CSI}2J\u007f \u202eexe.txt\u2066`;
+	writeJson(root, runId, "manifest.json", manifest(runId, GONE_SPEC, state));
+	for (const args of [["retro", runId], ["status", runId], ["status", runId, "--json"]]) {
+		const result = aria(args, root);
+		assert.equal(result.code, 1, `${args.join(" ")}: ${result.stdout}${result.stderr}`);
+		const text = result.stdout + result.stderr;
+		assert.match(text, /unknown state/, args.join(" "));
+		assert.doesNotMatch(text, /[\u001b\u007f\u009b\u202e\u2066]/, `${args.join(" ")} printed a raw control character`);
+		assert.ok(text.includes("\\u202e"), `${args.join(" ")} shows the bidi override escaped: ${text}`);
+		assert.ok(text.includes("\\u001b"), `${args.join(" ")} shows the escape: ${text}`);
+	}
+});

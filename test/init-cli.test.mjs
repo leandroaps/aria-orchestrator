@@ -17,6 +17,7 @@ import {
 	rmSync,
 	symlinkSync,
 	writeFileSync,
+	writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -528,10 +529,10 @@ const UNSAFE = [
 	["R1.2", "C1 control U+0085", "defaultVerification", "npm test\u0085"],
 	["R1.2", "C1 control U+009F", "allowedPaths", "src/\u009fx"],
 	["R1.2", "C1 control U+0080", "defaultVerification", "\u0080npm test"],
-	["R1.2", "line separator U+2028", "allowedPaths", "src/ - injected"],
-	["R1.2", "line separator U+2028", "defaultVerification", "npm test - injected"],
-	["R1.2", "paragraph separator U+2029", "allowedPaths", "src/ - injected"],
-	["R1.2", "paragraph separator U+2029", "defaultVerification", "npm test - injected"],
+	["R1.2", "line separator U+2028", "allowedPaths", "src/\u2028- injected"],
+	["R1.2", "line separator U+2028", "defaultVerification", "npm test\u2028- injected"],
+	["R1.2", "paragraph separator U+2029", "allowedPaths", "src/\u2029- injected"],
+	["R1.2", "paragraph separator U+2029", "defaultVerification", "npm test\u2029- injected"],
 ];
 
 for (const [req, label, field, value] of UNSAFE) {
@@ -744,4 +745,73 @@ test("R3.4: an agent name stays named in an error", (t) => {
 		config.agents.Bad_Name = { mode: "write", category: "implementation", allowedPaths: ["x/**"], defaultVerification: [] };
 	});
 	assertRefused(fx.container, fx.root, ["init", "--from", from], "Bad_Name");
+});
+
+// --- Follow-ups of spec 0010 (#64, #65, #66) ----------------------------------------------
+
+test("#66: a bidi control or zero-width character in allowedPaths or defaultVerification is refused", (t) => {
+	const invisible = ["\u00ad", "\u034f", "\u061c", "\u180e", "\u200b", "\u200d", "\u200e", "\u202e", "\u2066", "\u2069", "\u2060", "\ufe0f", "\ufeff", "\u{e0041}", "\u{e0100}", "\u115f", "\u1160", "\u17b4", "\u180b", "\u2800", "\u3164", "\uffa0"];
+	for (const char of invisible) {
+		for (const field of ["allowedPaths", "defaultVerification"]) {
+			const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/" } });
+			const from = adjusted(fx, (config) => {
+				config.agents.code[field] = [`src/${char}x/**`];
+			});
+			const label = `U+${char.codePointAt(0).toString(16)} in ${field}`;
+			const result = assertRefused(fx.container, fx.root, ["init", "--from", from], "code");
+			assert.match(result.text, /bidi control or a zero-width character/, label);
+			assertRefused(fx.container, fx.root, ["init", "--from", from, "--dry-run"], "code");
+		}
+	}
+});
+
+test("#64: an escape sequence in a --from agent name is printed escaped, never raw", (t) => {
+	const name = "bad\u001b[31mRED\u009b2J";
+	for (const flags of [[], ["--json"]]) {
+		const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/" } });
+		const from = adjusted(fx, (config) => {
+			config.agents[name] = { mode: "nope", category: "implementation", allowedPaths: ["x/**"], defaultVerification: [] };
+		});
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags]);
+		assert.doesNotMatch(result.text, /[\u001b\u009b]/, `a raw control character reached the output: ${JSON.stringify(result.text)}`);
+		assert.ok(result.text.includes("u001b[31mRED"), `the agent stays named: ${result.text}`);
+	}
+});
+
+test("#65: a write that fails after its file was opened says the file may be incomplete, and keeps it", async (t) => {
+	const { InitWriteError, planInit, writeInit } = await import("../lib/init.mjs");
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const plan = planInit(fx.root, proposal(fx.root).config);
+	assert.deepEqual(plan.problems, []);
+	let calls = 0;
+	// The second file (the agent definition) gets cut off part way.
+	const write = (fd, content) => {
+		calls += 1;
+		if (calls === 2) {
+			writeSync(fd, content.slice(0, 10));
+			throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+		}
+		return writeSync(fd, content);
+	};
+	let caught;
+	try {
+		writeInit(fx.root, plan, { write });
+	} catch (error) {
+		caught = error;
+	}
+	assert.ok(caught instanceof InitWriteError, String(caught));
+	assert.equal(caught.failed, ".claude/agents/code.md");
+	assert.equal(caught.partial, true);
+	assert.equal(existsSync(join(fx.root, "aria.config.json")), false);
+	// Never deleted: the owner decides.
+	assert.equal(readFileSync(join(fx.root, ".claude/agents/code.md"), "utf8").length, 10);
+});
+
+test("#65: the problem tells the owner to remove a file cut off part way, and only then", async () => {
+	const { InitWriteError, initWriteProblem } = await import("../lib/init.mjs");
+	const partial = initWriteProblem(new InitWriteError(".claude/agents/code.md", [".gitignore"], "EIO", true));
+	assert.match(partial, /\.claude\/agents\/code\.md; it may now be incomplete: remove it before running aria init again/);
+	const whole = initWriteProblem(new InitWriteError(".claude/agents/code.md", [".gitignore"], "EEXIST"));
+	assert.match(whole, /aria init can run again/);
+	assert.doesNotMatch(whole, /incomplete/);
 });
