@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.2.1 — 2026-12-05
+
+Hardens `aria init` and `/setup`, the first thing a new user runs: a
+`--from` file can no longer put text into a generated agent, a failed
+write can be retried, and no error echoes the file it was given.
+
+### Known issues
+
+- `aria init --from <file>`: an agent name holding an escape sequence
+  reaches the terminal raw in human output (issue #64); a write that fails
+  part way can leave a truncated agent file that a retry keeps (issue #65);
+  bidi and zero-width characters are still accepted in `allowedPaths`
+  (issue #66).
+
 ### Changed
 
 - The project site takes the "ARIA Page Refreshed" layout designed in
@@ -43,7 +57,8 @@ by running on itself.
   the generated agent file; a failed write can leave a partial setup
   (issues #38, #39, #41, #42; fixed in 0.2.1).
 - The impact rule that requires `security` for guard code does not yet
-  cover `bin/**`, `skills/**` or `aria.config.json` (issue #54).
+  cover `bin/**`, `skills/**` or `aria.config.json` (issue #54; fixed in
+  0.2.1).
 
 ### Fixed
 
