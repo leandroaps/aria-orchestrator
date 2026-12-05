@@ -130,11 +130,11 @@ test("exactly one inline script, in head, with no src, fetch or URL", () => {
 	assert.match(scripts[0][2], /clipboard/);
 });
 
-test("no external origin except github.com links and the canonical domain", () => {
+test("no external origin except github.com and author-site links and the canonical domain", () => {
 	const html = page({ releases: [RELEASE] });
 	for (const [, attribute, url] of html.matchAll(/\b(src|href|srcSet|content)="(https?:\/\/[^"]+)"/g)) {
 		const host = new URL(url).host;
-		if (attribute === "href" && host === "github.com") continue;
+		if (attribute === "href" && (host === "github.com" || host === "leandroaps.com.br")) continue;
 		assert.equal(host, "aria-orchestrator.dev", `${attribute}="${url}"`);
 	}
 	assert.doesNotMatch(html, /fonts\.googleapis|api\.github\.com/);
@@ -143,8 +143,16 @@ test("no external origin except github.com links and the canonical domain", () =
 test("footer has the author mark and the locale's text", () => {
 	const footer = page({ locale: "es-ES" }).match(/<footer[\s\S]*<\/footer>/)[0];
 	assert.match(footer, /<img src="\/author-mark\.png" srcSet="\/author-mark@2x\.png 2x" width="32" height="32" alt="" loading="lazy"/);
-	assert.ok(footer.includes("Diseñado y desarrollado con ❤️ por Leandro Aparecido de Siqueira. Todos los derechos reservados."));
+	const credit = footer.replace(/<!-- -->/g, "").replace(/<a href="https:\/\/leandroaps\.com\.br">([^<]*)<\/a>/, "$1");
+	assert.ok(credit.includes("Diseñado y desarrollado con ❤️ por Leandro Aparecido de Siqueira. Todos los derechos reservados."));
 	assert.ok(footer.includes('href="https://github.com/leandroaps/aria-orchestrator"'));
+});
+
+test("the author's name in the footer links to the author's site", () => {
+	for (const locale of ["en-US", "pt-BR", "es-ES"]) {
+		const footer = page({ locale }).match(/<footer[\s\S]*<\/footer>/)[0];
+		assert.ok(footer.includes('<a href="https://leandroaps.com.br">Leandro Aparecido de Siqueira</a>'), locale);
+	}
 });
 
 test("preloads stay on the site: the logo and the first screen's fonts", () => {
