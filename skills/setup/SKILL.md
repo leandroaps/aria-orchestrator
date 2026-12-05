@@ -32,7 +32,12 @@ Otherwise show the owner, only from that output and never invented:
 
 Ask with `AskUserQuestion`, one single-choice question with three options:
 
-- **Write**: write these files.
+- **Write**: write these files. Give this option a `description` that says
+  what it grants, so the owner can approve from the dialog alone. For each write agent,
+  name it and list the paths it may write, taken only from
+  `config.agents` in the `aria init --dry-run --json` output; never invent
+  an agent or a path. Name the read-only agents in the same description as
+  read-only.
 - **Adjust**: change the proposal first.
 - **Cancel**: write nothing.
 

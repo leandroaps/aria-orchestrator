@@ -13,7 +13,7 @@ import { RUN_ID_PATTERN, scrubGitLocationEnv } from "../lib/approval-registry.mj
 import { CONFIG_FILE, ConfigError, loadConfig, normalizeConfig } from "../lib/config.mjs";
 import { buildExecutionGraph, listSpecDirs, resolveSpec } from "../lib/execution-graph.mjs";
 import { ScopeError, changedScope, classifyImpact } from "../lib/impact.mjs";
-import { inferConfig, planInit, writeInit } from "../lib/init.mjs";
+import { InitWriteError, inferConfig, planInit, redactProblems, writeInit } from "../lib/init.mjs";
 import {
 	TASK_ID_PATTERN,
 	acceptCommand,
@@ -581,6 +581,26 @@ function refuseInit(ctx, problems) {
 	return 1;
 }
 
+function failInitWrite(ctx, error) {
+	const problems = [`cannot write ${error.failed}; aria.config.json was not written, so aria init can run again`];
+	if (ctx.json) {
+		ctx.out.stdout(JSON.stringify({ ok: false, problems, written: error.written }));
+		return 1;
+	}
+	const written =
+		error.written.length > 0
+			? `\n  written before the failure:\n${error.written.map((path) => `    ${path}`).join("\n")}`
+			: "";
+	ctx.out.stderr(`aria init: ${problems[0]}${written}`);
+	return 1;
+}
+
+// Only the digits of the parser's position, never its message (R3.1, R3.2).
+function jsonPosition(error) {
+	const match = /position (\d+)/.exec(String(error?.message));
+	return match ? ` (at position ${match[1]})` : "";
+}
+
 function init(ctx) {
 	let top;
 	try {
@@ -604,15 +624,24 @@ function init(ctx) {
 		try {
 			config = JSON.parse(raw);
 		} catch (error) {
-			return refuseInit(ctx, [`--from file "${ctx.options.from}" is not valid JSON: ${error.message}`]);
+			return refuseInit(ctx, [`--from file "${ctx.options.from}" is not valid JSON${jsonPosition(error)}`]);
 		}
 	} else {
 		({ config, warnings } = inferConfig(top));
 	}
 	const plan = planInit(top, config, warnings);
-	if (plan.problems.length > 0) return refuseInit(ctx, plan.problems);
+	if (plan.problems.length > 0) {
+		return refuseInit(ctx, ctx.options.from !== undefined ? redactProblems(plan.problems, config) : plan.problems);
+	}
 	const files = plan.files.map(({ path, action }) => ({ path, action }));
-	if (!ctx.options["dry-run"]) writeInit(top, plan);
+	if (!ctx.options["dry-run"]) {
+		try {
+			writeInit(top, plan);
+		} catch (error) {
+			if (error instanceof InitWriteError) return failInitWrite(ctx, error);
+			throw error;
+		}
+	}
 	if (ctx.json) {
 		ctx.out.stdout(JSON.stringify({ ok: true, config, files, warnings }));
 		return 0;

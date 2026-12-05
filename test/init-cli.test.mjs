@@ -595,7 +595,10 @@ function failingWrite(t) {
 	const agents = join(fx.root, ".claude", "agents");
 	mkdirSync(agents, { recursive: true });
 	chmodSync(agents, 0o555);
-	t.after(() => chmodSync(agents, 0o755));
+	t.after(() => {
+		// The fixture's cleanup may already have removed the directory.
+		if (existsSync(agents)) chmodSync(agents, 0o755);
+	});
 	return fx;
 }
 
@@ -707,7 +710,13 @@ test("R3.4: unknown keys under one parent become one count, with the did-you-mea
 			assert.ok(!result.text.includes(name), `the key name ${name} leaked: ${result.text}`);
 		}
 		assert.match(result.text, /agents\.code: 3 unknown keys/, result.text);
-		assert.ok(result.text.includes('did you mean "allowedPaths"'), result.text);
+		if (flags.includes("--json")) {
+			// JSON.stringify escapes the quotes, so check the parsed problem string.
+			const problems = result.json().problems;
+			assert.ok(problems.some((p) => p.includes('did you mean "allowedPaths"')), JSON.stringify(problems));
+		} else {
+			assert.ok(result.text.includes('did you mean "allowedPaths"'), result.text);
+		}
 	}
 });
 

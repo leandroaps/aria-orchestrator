@@ -12,6 +12,17 @@
 
 ### Fixed
 
+- `aria init --from <file>` now refuses a backtick in an `allowedPaths`
+  entry and any control character, including U+2028 and U+2029, in an
+  `allowedPaths` or verification entry, so a supplied file cannot put
+  unwanted text into a generated agent file (issues #38, #39).
+- `aria init` writes `aria.config.json` last, so a failed write leaves no
+  config that looks like a finished setup, and it reports the file that
+  failed and the files already written (issues #41, #42).
+- A `--from` file that is not valid JSON, or that has invalid values, is
+  reported without echoing the file's content (issue #38).
+- The `/setup` Write option now describes what it grants: each write agent
+  and its paths, and the read-only agents as read-only (issue #40).
 - The `plugin-guard-code` impact rule in this repository's
   `aria.config.json` now also matches `bin/**` and `skills/**`, so a change
   to the CLI or to a skill requires the `security` review, as spec 0008
@@ -29,7 +40,7 @@ by running on itself.
 - `aria init --from <file>`: a file the owner supplies can, through backticks
   or control characters in an `allowedPaths` entry, put unwanted text into
   the generated agent file; a failed write can leave a partial setup
-  (issues #38, #39, #41, #42).
+  (issues #38, #39, #41, #42; fixed in 0.2.1).
 - The impact rule that requires `security` for guard code does not yet
   cover `bin/**`, `skills/**` or `aria.config.json` (issue #54).
 
