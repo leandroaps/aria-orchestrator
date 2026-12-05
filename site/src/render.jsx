@@ -12,7 +12,7 @@ import clientScript from "./script.js?raw";
 export { PAGES };
 
 // Preloaded: the faces the first screen paints with. The rest load on use.
-const FONTS = ["instrument-serif-latin-400-normal", "instrument-serif-latin-400-italic", "geist-latin-400-normal"];
+const FONTS = ["playfair-display-latin-400-normal", "playfair-display-latin-400-italic", "geist-latin-400-normal"];
 export const ORIGIN = "https://aria-orchestrator.dev";
 
 export const LOCALES = [

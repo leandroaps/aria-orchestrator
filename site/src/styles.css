@@ -9,8 +9,8 @@
 @font-face { font-family: "Geist"; font-weight: 600; font-display: swap; src: url("/fonts/geist-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Geist Mono"; font-weight: 400; font-display: swap; src: url("/fonts/geist-mono-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Geist Mono"; font-weight: 500; font-display: swap; src: url("/fonts/geist-mono-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Instrument Serif"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Instrument Serif"; font-weight: 400; font-style: italic; font-display: swap; src: url("/fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/playfair-display-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-weight: 400; font-style: italic; font-display: swap; src: url("/fonts/playfair-display-latin-400-italic.woff2") format("woff2"); }
 
 :root {
   --bg: var(--brand-midnight);
@@ -21,7 +21,7 @@
   --card: oklch(0.2290 0.0477 270);
   --surface: oklch(0.1472 0.0272 267.1);
   --line: oklch(0.32 0.03 269);
-  --display: "Instrument Serif", ui-serif, Georgia, serif;
+  --display: "Playfair Display", ui-serif, Georgia, serif;
   --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
@@ -121,7 +121,7 @@ section[id], h2[id], h3[id], .entry[id] { scroll-margin-top: 5rem; }
 .hero-mark { display: block; height: 4rem; width: auto; }
 .expansion { letter-spacing: 0.28em; }
 .descriptor { margin-top: 0.25rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.2em; color: var(--soft); }
-.hero-title { position: relative; margin-top: 2.5rem; max-width: 56rem; font-size: 3.75rem; line-height: 1.02; }
+.hero-title { position: relative; margin-top: 2.5rem; max-width: 56rem; font-size: 3rem; line-height: 1.05; letter-spacing: -0.01em; }
 .hero-title em { color: var(--link); }
 .hero-grid { position: relative; margin-top: 3rem; display: grid; gap: 2.5rem; }
 .hero-lede { max-width: 28rem; font-size: 1.125rem; color: var(--soft); }
@@ -130,7 +130,7 @@ section[id], h2[id], h3[id], .entry[id] { scroll-margin-top: 5rem; }
   .hero { padding-top: 6rem; }
   .hero-brand { flex-direction: row; align-items: center; }
   .hero-mark { height: 5rem; }
-  .hero-title { font-size: 6rem; }
+  .hero-title { font-size: 4.75rem; }
 }
 @media (min-width: 1024px) {
   .hero-grid { grid-template-columns: 1fr 1.1fr; align-items: end; }
