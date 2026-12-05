@@ -18,9 +18,9 @@
   unwanted text into a generated agent file (issues #38, #39).
 - `aria init` writes `aria.config.json` last, so a failed write leaves no
   config that looks like a finished setup, and it reports the file that
-  failed and the files already written (issues #41, #42).
-- A `--from` file that is not valid JSON, or that has invalid values, is
-  reported without echoing the file's content (issue #38).
+  failed and the files already written, without a stack trace (issue #41).
+- A `--from` file that is not valid JSON, or that has invalid values or
+  unknown keys, is reported without echoing the file's content (issue #42).
 - The `/setup` Write option now describes what it grants: each write agent
   and its paths, and the read-only agents as read-only (issue #40).
 - The `plugin-guard-code` impact rule in this repository's
