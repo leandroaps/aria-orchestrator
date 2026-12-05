@@ -33,7 +33,7 @@ const write = (path, html) => {
 	mkdirSync(dirname(file), { recursive: true });
 	writeFileSync(file, html);
 };
-for (const { code, path } of LOCALES) write(path, render({ locale: code, releases, tokens }));
+for (const { code, path } of LOCALES) write(path, render({ locale: code, releases, tokens, plugin }));
 const docs = PAGES.filter((page) => page.path);
 for (const page of docs) {
 	const content = loadContent(CONTENT, page.id);

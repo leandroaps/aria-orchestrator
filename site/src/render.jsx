@@ -5,11 +5,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import enUS from "./locales/en-US.json";
 import esES from "./locales/es-ES.json";
 import ptBR from "./locales/pt-BR.json";
-import { overviewHeadings, Page, PAGES, SKILLS_HEADINGS } from "./Page.jsx";
+import { Page, PAGES, SKILLS_HEADINGS } from "./Page.jsx";
 import css from "./styles.css?raw";
-import themeScript from "./theme.js?raw";
+import clientScript from "./script.js?raw";
 
 export { PAGES };
+
+// Preloaded: the faces the first screen paints with. The rest load on use.
+const FONTS = ["instrument-serif-latin-400-normal", "instrument-serif-latin-400-italic", "geist-latin-400-normal"];
 export const ORIGIN = "https://aria-orchestrator.dev";
 
 export const LOCALES = [
@@ -19,7 +22,6 @@ export const LOCALES = [
 ];
 
 const STRINGS = { "en-US": enUS, "pt-BR": ptBR, "es-ES": esES };
-const TITLE = "ARIA - Agentic SDLC Orchestrator";
 
 function tokenStyles(tokens) {
 	const vars = Object.entries(tokens).map(([name, value]) => `--brand-${name}: ${value};`);
@@ -29,7 +31,7 @@ function tokenStyles(tokens) {
 function Head({ current, page, t, tokens }) {
 	const overview = page.id === "overview";
 	const url = `${ORIGIN}${overview ? current.path : page.path}`;
-	const title = overview ? TITLE : `${page.title} — ARIA`;
+	const title = overview ? t.title : `${page.title} — ARIA`;
 	const description = overview ? t.description : page.lede;
 	return (
 		<head>
@@ -37,8 +39,11 @@ function Head({ current, page, t, tokens }) {
 			<meta name="viewport" content="width=device-width, initial-scale=1" />
 			<title>{title}</title>
 			<meta name="description" content={description} />
-			<meta name="theme-color" content={tokens.midnight} media="(prefers-color-scheme: dark)" />
-			<meta name="theme-color" content={tokens.snow} media="(prefers-color-scheme: light)" />
+			<meta name="theme-color" content={tokens.midnight} />
+			<meta name="color-scheme" content="dark" />
+			{FONTS.map((font) => (
+				<link key={font} rel="preload" as="font" type="font/woff2" href={`/fonts/${font}.woff2`} crossOrigin="anonymous" />
+			))}
 			<link rel="canonical" href={url} />
 			{overview
 				? LOCALES.map(({ code, path }) => (
@@ -61,7 +66,7 @@ function Head({ current, page, t, tokens }) {
 			<meta property="og:image:alt" content="The ARIA monogram on a midnight background" />
 			<meta name="twitter:card" content="summary_large_image" />
 			<style dangerouslySetInnerHTML={{ __html: tokenStyles(tokens) }} />
-			<script dangerouslySetInnerHTML={{ __html: themeScript }} />
+			<script dangerouslySetInnerHTML={{ __html: clientScript }} />
 		</head>
 	);
 }
@@ -74,7 +79,7 @@ export function render({ locale, releases, tokens, page = PAGES[0], content, plu
 	if (!current) throw new Error(`unknown locale "${locale}"`);
 	const t = STRINGS[lang];
 	const headings =
-		page.id === "overview" ? overviewHeadings(t) : page.id === "skills" ? SKILLS_HEADINGS : content.headings;
+		page.id === "overview" ? [] : page.id === "skills" ? SKILLS_HEADINGS : content.headings;
 	const markup = renderToStaticMarkup(
 		<html lang={lang}>
 			<Head current={current} page={page} t={t} tokens={tokens} />
