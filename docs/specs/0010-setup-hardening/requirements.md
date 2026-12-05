@@ -1,7 +1,7 @@
 # Requirements: setup hardening
 
 **Spec ID:** 0010
-**Status:** Draft
+**Status:** Implemented (run 20261205T023842Z-73c20d, commit ae402c4; S0010-FINAL-1 fixed by the Lead outside the run in 1a0e1b1 and bdf1427, owner decision); npm test 474/474. R3.2 is verified only conditionally: this machine's Node puts no position in JSON.parse errors, so the test requires it only when the parser gives one. R4.1 and R4.2 are verified by the skill-text tests; the manual /setup check in a scratch repository is not done yet. Final security review: Low/Info only, open in issues #64 (FINAL-2), #65 (FINAL-3), #66 (FINAL-4)
 
 ## 1. Summary
 

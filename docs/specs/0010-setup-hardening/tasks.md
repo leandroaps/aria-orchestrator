@@ -1,14 +1,14 @@
 # Tasks: setup hardening
 
 **Spec ID:** 0010
-**Status:** Draft
+**Status:** Implemented (run 20261205T023842Z-73c20d, commit ae402c4; S0010-FINAL-1 fixed by the Lead outside the run in 1a0e1b1 and bdf1427, owner decision); npm test 474/474. R3.2 is verified only conditionally: this machine's Node puts no position in JSON.parse errors, so the test requires it only when the parser gives one. R4.1 and R4.2 are verified by the skill-text tests; the manual /setup check in a scratch repository is not done yet. Final security review: Low/Info only, open in issues #64 (FINAL-2), #65 (FINAL-3), #66 (FINAL-4)
 
 Every handoff's `evidence` has one key per requirement marked `ok`, each
 the exact R#.# string, with the test or command that proves it:
 `{"R1.1": "...", "R1.2": "..."}`. Ranges, groups and wildcards are
 refused (spec 0006 R2.1; the installed plugin 0.1.0 does not yet say so).
 
-- [ ] **T1** Write the failing tests for the `aria init` and `setup` fixes (`test`) → R1.1, R1.2, R1.3, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2
+- [x] **T1** Write the failing tests for the `aria init` and `setup` fixes (`test`) → R1.1, R1.2, R1.3, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2
 
   As in `design.md` §2. Build every fixture at test time in a temporary
   workspace, as the existing tests in `test/init-cli.test.mjs` do. Record
@@ -43,7 +43,7 @@ refused (spec 0006 R2.1; the installed plugin 0.1.0 does not yet say so).
     - node --check test/setup-skill.test.mjs
   ```
 
-- [ ] **T2** Refuse unsafe path characters, write the config last, report write failures and hide `--from` content (`engine`) → R1.1, R1.2, R1.3, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4
+- [x] **T2** Refuse unsafe path characters, write the config last, report write failures and hide `--from` content (`engine`) → R1.1, R1.2, R1.3, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4
 
   As in `design.md` §1. Its check runs every test file except
   `test/setup-skill.test.mjs`, whose R4 tests stay red until T3: T2 may
@@ -66,7 +66,7 @@ refused (spec 0006 R2.1; the installed plugin 0.1.0 does not yet say so).
     - node --test test/approval-flow.test.mjs test/brand.test.mjs test/cli.test.mjs test/config-schema.test.mjs test/config.test.mjs test/contracts.test.mjs test/e2e.test.mjs test/experience.test.mjs test/help-skill.test.mjs test/hooks-wiring.test.mjs test/impact.test.mjs test/init-cli.test.mjs test/loop.test.mjs test/manifests.test.mjs test/node-version.test.mjs test/prompt-hook.test.mjs test/push-gate.test.mjs test/question-hook.test.mjs test/retro-cli.test.mjs test/retro-skill.test.mjs test/run-cli.test.mjs test/run-evidence.test.mjs test/run-state.test.mjs test/site-workflow.test.mjs test/spec-graph.test.mjs test/status-cli.test.mjs test/status.test.mjs test/templates.test.mjs test/tool-guard.test.mjs test/validate.test.mjs test/workflow-steps.test.mjs test/workflows.test.mjs
   ```
 
-- [ ] **T3** Name the grants in the Write option and record the fixes (`content`) → R4.1, R4.2
+- [x] **T3** Name the grants in the Write option and record the fixes (`content`) → R4.1, R4.2
 
   As in `design.md` §1. Add the 0.2.1 entries under `## Unreleased` in
   `CHANGELOG.md` (Fixed: issues #38 to #42), and remove those issues from
