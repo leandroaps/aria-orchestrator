@@ -51,6 +51,11 @@ token check over the parsed command:
 - a token holding a glob (`*`, `?`, `[`), a variable, a command substitution
   or a quote split that could expand to one of them: deny when the token,
   with the glob made a wildcard, matches any of the four names (R3.2);
+  quotes and backslashes are dropped before the match, `=` and `:` split a
+  word, and a brace (`{a,b}`) is a wildcard. A pattern also matches a name
+  without its extension (`prompt-h?ok`). To deny it, the pattern must keep at
+  least three characters of fixed text other than an extension, `.`, `/` or
+  `-`: `*.mjs` and a lone `$HOME` are not refused (as built, issue #49);
 - otherwise allow, so `test/prompt-hook.test.mjs` passes (R3.3).
 
 When parsing fails, deny (fail closed), as the guard does elsewhere.

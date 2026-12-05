@@ -243,9 +243,64 @@ function writeVerdict(path, territory) {
 
 // --- Bash -----------------------------------------------------------------
 
-// A textual denial: a glob, a relative path or an import built at run time
-// gets through. The controller still checks where an approval came from.
-const APPROVAL_CHANNEL = /prompt-hook|question-hook|approval-registry|approval-events/;
+// The approval channel's files, matched per word of the command (spec 0009
+// R3): a word names one when one of its path components is one of these
+// names, or, holding a glob, a brace, a `[...]` class or a `$` expansion, can
+// expand to one. `test/prompt-hook.test.mjs` names none (R3.3). A textual
+// heuristic, not a parser: an import built from pieces at run time gets
+// through, and the controller still checks where an approval came from.
+const APPROVAL_CHANNEL_FILES = ["prompt-hook.mjs", "question-hook.mjs", "approval-registry.mjs", "approval-events.jsonl"];
+// A pattern is also held against the names without their extension:
+// `prompt-h?ok` is refused (R3.2).
+const APPROVAL_CHANNEL_NAMES = [
+	...APPROVAL_CHANNEL_FILES,
+	...APPROVAL_CHANNEL_FILES.map((name) => name.replace(/\.[a-z]+$/, "")),
+];
+// Quotes and escapes only group or join: `"approval-"events.jsonl` is one word.
+const QUOTING = /['"\\]/g;
+// Words end at blanks and shell punctuation; `=` and `:` split an assignment
+// (`F=approval-events.jsonl`) and a path list. A comma does not: it belongs
+// to a brace (`{prompt,question}-hook.mjs`).
+const WORD_BREAK = /[\s;&|<>()`=:]+/;
+const EXPANSION = /\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9@*#?$!-]|\{[^}]*\}|\[[^\]]*\]|[*?]/g;
+// File extensions and separators say nothing about which file a pattern
+// expands to: `*.mjs` alone is not a match.
+const NON_NAMING = /\.mjs|\.jsonl|\.json|\.js|[./-]/g;
+
+function escapeRegex(text) {
+	return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+// The parts of a path component that are fixed text, and the pattern of the
+// whole component with every expansion made a wildcard.
+function componentPattern(component) {
+	const literals = component.split(EXPANSION);
+	const wildcards = component.match(EXPANSION) ?? [];
+	let source = escapeRegex(literals[0]);
+	wildcards.forEach((wildcard, index) => {
+		source += /^\[|^\?$/.test(wildcard) ? "." : ".*";
+		source += escapeRegex(literals[index + 1]);
+	});
+	return { literals, expands: wildcards.length > 0, pattern: new RegExp(`^${source}$`) };
+}
+
+export function namesApprovalChannel(command) {
+	for (const word of command.replace(QUOTING, "").split(WORD_BREAK)) {
+		// A brace may hold a `/` (`{hooks/prompt,x}-hook.mjs`): it becomes a
+		// wildcard before the word is cut into path components.
+		for (const component of word.replace(/\{[^}]*\}/g, "*").split("/")) {
+			if (component === "") continue;
+			if (APPROVAL_CHANNEL_FILES.includes(component)) return true;
+			const { literals, expands, pattern } = componentPattern(component);
+			if (!expands) continue;
+			// R3.2: an expansion that could produce a name and keeps some of that
+			// name as fixed text (`approval-ev*`, `prompt-h?ok.mjs`, `*hook.mjs`).
+			const naming = literals.map((literal) => literal.replace(NON_NAMING, "")).some((text) => text.length >= 3);
+			if (naming && APPROVAL_CHANNEL_NAMES.some((name) => pattern.test(name))) return true;
+		}
+	}
+	return false;
+}
 
 // Code opaque to the guard, denied to a subagent in any state: `node` as a
 // command (not as an argument, as in `rg node -e`), with any inline-code
@@ -472,7 +527,7 @@ export function decide(payload, { root }) {
 	const path = isWrite ? canonicalPath(root, cwd, input.file_path ?? input.notebook_path) : null;
 
 	// In any state, for any actor.
-	if (tool === "Bash" && APPROVAL_CHANNEL.test(command)) {
+	if (tool === "Bash" && namesApprovalChannel(command)) {
 		return deny("the approval channel is not called through Bash");
 	}
 	const protectedTargets = isWrite
