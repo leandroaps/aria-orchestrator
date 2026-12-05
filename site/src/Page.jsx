@@ -1,17 +1,18 @@
-// The site's pages. Rendered to static HTML at build time; no React code
-// reaches the browser.
+// The site's pages, in the layout of the "ARIA Page Refreshed" design:
+// a sticky header, a serif display face, numbered sections and a columned
+// footer. Rendered to static HTML at build time; no React code reaches the
+// browser. The only client code is the inline script (copy buttons).
 
 const REPO = "https://github.com/leandroaps/aria-orchestrator";
 const MARKETPLACE = "leandroaps/aria-orchestrator";
 
-// The pages, in sidebar order. Only the Overview is translated; the others
-// are English only.
+// The pages, in order. Only the Overview is translated; the others are
+// English only.
 export const PAGES = [
-	{ id: "overview", nav: "overview" },
+	{ id: "overview" },
 	{
 		id: "agentic-sdlc",
 		path: "/agentic-sdlc/",
-		nav: "agenticSdlc",
 		kicker: "Guide",
 		title: "Agentic SDLC",
 		lede: "How ARIA takes a change from intent to pull request, and what enforces each step.",
@@ -20,7 +21,6 @@ export const PAGES = [
 	{
 		id: "setup",
 		path: "/setup/",
-		nav: "setup",
 		kicker: "Guide",
 		title: "Setup",
 		lede: "Install the plugin, configure your repository and run your first spec.",
@@ -29,13 +29,13 @@ export const PAGES = [
 	{
 		id: "skills",
 		path: "/skills/",
-		nav: "skills",
 		kicker: "Reference",
 		title: "Skills, agents and hooks",
 		lede: "Everything the plugin ships, read from its own files when this site was built.",
 		source: "site/content/skills.md",
 	},
 ];
+const DOC_PAGES = PAGES.filter((page) => page.path);
 
 // Pinned to the latest release when the build could read one, so an install
 // never follows unreleased work on main.
@@ -49,63 +49,400 @@ export function installCommands(latest) {
 const escapeHtml = (text) =>
 	text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function formatDate(date, locale) {
+export function formatDate(date, locale) {
 	return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
 		new Date(`${date}T00:00:00Z`),
 	);
 }
 
-function Controls({ locale, locales, t, english }) {
+const pad = (index) => String(index + 1).padStart(2, "0");
+
+function Mark({ className }) {
+	return <img className={className} src="/aria-mark.svg" width="480" height="432" alt="" />;
+}
+
+function Wordmark() {
+	return <span className="wordmark">ARIA</span>;
+}
+
+// --- Header and footer ---------------------------------------------------------
+
+function Header({ locales, t, home, current }) {
+	const links = [
+		["why", t.nav.why],
+		["how", t.nav.how],
+		["docs", t.nav.docs],
+		["releases", t.nav.releases],
+	];
 	return (
-		<nav className="controls" aria-label={t.controls.language}>
-			<ul className="languages">
-				{locales.map(({ code, path, short, name }) => (
-					<li key={code}>
-						<a
-							href={path}
-							hrefLang={code}
-							lang={code}
-							aria-current={!english && code === locale ? "page" : undefined}
-							title={name}
-						>
-							{short}
+		<header className="site-header">
+			<div className="container header-row">
+				<a className="brand" href={home} aria-label="ARIA">
+					<Mark className="brand-mark" />
+					<Wordmark />
+				</a>
+				<nav className="main-nav" aria-label={t.nav.label}>
+					{links.map(([id, label]) => (
+						<a key={id} href={`${home}#${id}`}>
+							{label}
+						</a>
+					))}
+				</nav>
+				<div className="header-actions">
+					<nav className="controls" aria-label={t.controls.language}>
+						<ul className="languages">
+							{locales.map(({ code, path, short, name }) => (
+								<li key={code}>
+									<a
+										href={path}
+										hrefLang={code}
+										lang={code}
+										aria-current={current === code ? "page" : undefined}
+										title={name}
+									>
+										{short}
+									</a>
+								</li>
+							))}
+						</ul>
+					</nav>
+					<a className="github-link" href={REPO}>
+						{t.nav.github}
+					</a>
+					<a className="button button-primary button-small" href={`${home}#install`}>
+						{t.nav.install}
+					</a>
+				</div>
+			</div>
+		</header>
+	);
+}
+
+function Footer({ locale, t, home, releases }) {
+	const latest = releases[0];
+	const columns = [
+		[
+			t.footer.product,
+			[
+				[t.nav.why, `${home}#why`],
+				[t.nav.how, `${home}#how`],
+				[t.nav.install, `${home}#install`],
+			],
+		],
+		[t.footer.docs, DOC_PAGES.map((page, index) => [t.docs.items[index].title, page.path])],
+		[
+			t.footer.project,
+			[
+				[t.footer.repository, REPO],
+				[t.footer.allReleases, `${REPO}/releases`],
+				[t.footer.validation, `${REPO}/blob/main/docs/validation/0001.md`],
+				[t.footer.license, `${REPO}/blob/main/LICENSE`],
+			],
+		],
+	];
+	return (
+		<footer className="site-footer">
+			<div className="container footer-grid">
+				<div>
+					<div className="brand">
+						<Mark className="brand-mark brand-mark-large" />
+						<Wordmark />
+					</div>
+					<p className="footer-tagline">{t.footer.tagline}</p>
+					<p className="footer-slogan">Complexity orchestrated. Simplicity delivered.</p>
+				</div>
+				{columns.map(([heading, links]) => (
+					<div key={heading}>
+						<p className="eyebrow eyebrow-muted">{heading}</p>
+						<ul className="footer-links">
+							{links.map(([label, href]) => (
+								<li key={label}>
+									<a href={href}>{label}</a>
+								</li>
+							))}
+						</ul>
+					</div>
+				))}
+			</div>
+			<div className="footer-bar">
+				<div className="container footer-bar-row">
+					<span>
+						{latest
+							? t.footer.latestRelease.replace("{tag}", latest.tag).replace("{date}", formatDate(latest.date, locale))
+							: t.releases.empty}
+					</span>
+					<span>{t.footer.builtWith}</span>
+				</div>
+				<div className="container author">
+					<img src="/author-mark.png" srcSet="/author-mark@2x.png 2x" width="32" height="32" alt="" loading="lazy" />
+					<span>{t.footer.author}</span>
+				</div>
+			</div>
+		</footer>
+	);
+}
+
+// --- Home ----------------------------------------------------------------------
+
+function CopyBlock({ releases, t }) {
+	const commands = installCommands(releases[0]);
+	return (
+		<div className="terminal">
+			<div className="terminal-bar">
+				<span className="terminal-title">
+					<span className="dot" />
+					<span className="dot" />
+					<span className="dot" />
+					<span>claude code</span>
+				</span>
+				<button type="button" className="copy" data-copy={commands.join("\n")} data-copied={t.install.copied}>
+					{t.install.copy}
+				</button>
+			</div>
+			<pre>
+				<code>
+					{commands.map((command) => (
+						<span key={command} className="line">
+							<span className="prompt" aria-hidden="true">
+								${" "}
+							</span>
+							{command}
+							{"\n"}
+						</span>
+					))}
+				</code>
+			</pre>
+		</div>
+	);
+}
+
+function SectionHead({ index, label, id, title, children }) {
+	return (
+		<div className="section-head">
+			<p className="eyebrow">
+				{index} — {label}
+			</p>
+			<div>
+				<h2 id={id} className="display section-title">
+					{title}
+				</h2>
+				{children ? <p className="section-lede">{children}</p> : null}
+			</div>
+		</div>
+	);
+}
+
+function Hero({ t, releases }) {
+	return (
+		<section className="hero container" aria-labelledby="hero-title">
+			<div className="glow" aria-hidden="true" />
+			<div className="hero-brand">
+				<Mark className="hero-mark logo" />
+				<div>
+					<p className="eyebrow expansion">Agentic Reasoning and Intelligent Automation</p>
+					<p className="descriptor">Agentic SDLC Orchestrator</p>
+				</div>
+			</div>
+			<h1 id="hero-title" className="display hero-title">
+				{t.hero.title} <em>{t.hero.emphasis}</em>
+			</h1>
+			<div className="hero-grid">
+				<div>
+					<p className="hero-lede">{t.hero.lede}</p>
+					<div className="actions">
+						<a className="button button-primary" href="/setup/">
+							{t.hero.start}
+						</a>
+						<a className="button button-outline" href="#how">
+							{t.hero.how}
+						</a>
+					</div>
+				</div>
+				<CopyBlock releases={releases} t={t} />
+			</div>
+		</section>
+	);
+}
+
+function Why({ t }) {
+	return (
+		<section id="why" className="section container" aria-labelledby="why-title">
+			<SectionHead index="01" label={t.why.label} id="why-title" title={t.why.title}>
+				{t.why.lede}
+			</SectionHead>
+			<div className="rules indented">
+				{t.why.rules.map((rule, index) => (
+					<div key={rule.key} className="rule">
+						<p className="rule-key">
+							{pad(index)} · {rule.key}
+						</p>
+						<h3>{rule.title}</h3>
+						<p>{rule.text}</p>
+					</div>
+				))}
+			</div>
+		</section>
+	);
+}
+
+function How({ t }) {
+	return (
+		<section id="how" className="section band" aria-labelledby="how-title">
+			<div className="container">
+				<SectionHead index="02" label={t.how.label} id="how-title" title={t.how.title}>
+					{t.how.lede}
+				</SectionHead>
+				<ol className="steps indented">
+					{t.how.steps.map(({ name, text }, index) => (
+						<li key={name} className={index === 2 ? "step human" : "step"}>
+							<span className="step-number">{pad(index)}</span>
+							<span className="display name">{name}</span>
+							<span className="step-text">{text}</span>
+						</li>
+					))}
+				</ol>
+			</div>
+		</section>
+	);
+}
+
+function Made({ t, plugin }) {
+	const stats = [
+		["6", t.made.specs],
+		["0004", t.made.since],
+		[t.made.click, t.made.clickLabel],
+		[String(plugin.hooks.length), t.made.hooks],
+	];
+	return (
+		<section id="made" className="section container" aria-labelledby="made-title">
+			<SectionHead index="03" label={t.made.label} id="made-title" title={t.made.title}>
+				{t.made.text}
+			</SectionHead>
+			<div className="stats indented">
+				{stats.map(([value, label]) => (
+					<div key={label} className="stat">
+						<p className="display stat-value">{value}</p>
+						<p className="stat-label">{label}</p>
+					</div>
+				))}
+			</div>
+			<p className="indented">
+				<a className="strong-link" href={`${REPO}/blob/main/docs/validation/0001.md`}>
+					{t.made.report}
+				</a>
+			</p>
+		</section>
+	);
+}
+
+function Docs({ t }) {
+	return (
+		<section id="docs" className="section container" aria-labelledby="docs-title">
+			<SectionHead index="04" label={t.docs.label} id="docs-title" title={t.docs.title} />
+			<ul className="doc-cards indented">
+				{DOC_PAGES.map((page, index) => (
+					<li key={page.id}>
+						<a className="doc-card" href={page.path}>
+							<span className="display doc-card-title">{t.docs.items[index].title}</span>
+							<span className="doc-card-text">{t.docs.items[index].text}</span>
+							<span className="doc-card-read">{t.docs.read}</span>
 						</a>
 					</li>
 				))}
 			</ul>
-			<button
-				type="button"
-				id="theme-toggle"
-				data-label-light={t.controls.themeToLight}
-				data-label-dark={t.controls.themeToDark}
-			>
-				{t.controls.themeToLight}
-			</button>
-		</nav>
+		</section>
 	);
 }
 
-function Sidebar({ page, overviewPath, headings, t, english }) {
+function Install({ t, releases }) {
+	const latest = releases[0];
 	return (
-		<aside className="sidebar">
-			<a className="brand" href={overviewPath}>
-				<img src="/aria-mark.svg" width="28" height="25" alt="" />
-				<span>ARIA</span>
-			</a>
-			<nav aria-label={t.nav.label}>
-				<p className="nav-label">{t.nav.label}</p>
+		<section id="install" className="install-band" aria-labelledby="install-title">
+			<div className="container install-grid">
+				<div>
+					<p className="eyebrow">05 — {t.install.label}</p>
+					<h2 id="install-title" className="display install-title">
+						{t.install.title}
+					</h2>
+					<p className="muted">
+						{t.install.intro}
+						{latest ? ` ${t.install.latest.replace("{tag}", latest.tag)}` : ""}
+					</p>
+					<a className="button button-primary" href="/setup/">
+						{t.install.fullSetup}
+					</a>
+				</div>
+				<CopyBlock releases={releases} t={t} />
+			</div>
+		</section>
+	);
+}
+
+function Releases({ t, locale, releases }) {
+	return (
+		<section id="releases" className="section container" aria-labelledby="releases-title">
+			<SectionHead index="06" label={t.releases.label} id="releases-title" title={t.releases.title} />
+			{releases.length === 0 ? (
+				<p className="indented muted">{t.releases.empty}</p>
+			) : (
+				<ul className="releases indented">
+					{releases.map((release, index) => (
+						<li key={release.tag}>
+							<a href={release.url}>
+								<span className="release-tag">
+									{release.tag}
+									{index === 0 ? <span className="badge">{t.releases.latest}</span> : null}
+									{release.prerelease ? <span className="badge badge-muted">{t.releases.prerelease}</span> : null}
+								</span>
+								{release.name !== release.tag ? <span className="release-name">{release.name}</span> : null}
+								<time className="release-date" dateTime={release.date}>
+									{formatDate(release.date, locale)}
+								</time>
+							</a>
+						</li>
+					))}
+				</ul>
+			)}
+			<p className="indented">
+				<a className="quiet-link" href={`${REPO}/releases`}>
+					{t.releases.all}
+				</a>
+			</p>
+		</section>
+	);
+}
+
+function Overview({ locale, t, releases, plugin }) {
+	return (
+		<>
+			<Hero t={t} releases={releases} />
+			<Why t={t} />
+			<How t={t} />
+			<Made t={t} plugin={plugin} />
+			<Docs t={t} />
+			<Install t={t} releases={releases} />
+			<Releases t={t} locale={locale} releases={releases} />
+		</>
+	);
+}
+
+// --- Doc pages -----------------------------------------------------------------
+
+function DocNav({ page, headings, t }) {
+	return (
+		<aside className="doc-nav">
+			<nav aria-label={t.docs.pages}>
+				<p className="eyebrow eyebrow-muted">{t.docs.pages}</p>
 				<ul className="pages">
-					{PAGES.map((entry) => {
+					{DOC_PAGES.map((entry) => {
 						const current = entry.id === page.id;
-						const href = entry.path || overviewPath;
 						return (
 							<li key={entry.id}>
-								<a href={href} aria-current={current ? "page" : undefined}>
-									{t.nav[entry.nav]}
-									{entry.path && !english ? <span className="lang-note">{t.nav.english}</span> : null}
+								<a href={entry.path} aria-current={current ? "page" : undefined}>
+									{entry.title}
 								</a>
 								{current && headings.length ? (
-									<ol className="anchors" aria-label={t.nav.onThisPage}>
+									<ol className="anchors" aria-label={t.docs.onThisPage}>
 										{headings.map(({ id, text }) => (
 											<li key={id}>
 												<a href={`#${id}`}>{text}</a>
@@ -122,167 +459,14 @@ function Sidebar({ page, overviewPath, headings, t, english }) {
 	);
 }
 
-function Signature() {
-	return (
-		<header className="hero">
-			<img className="logo" src="/aria-mark.svg" width="480" height="432" alt="ARIA — Agentic SDLC Orchestrator" />
-			<div className="signature">
-				<h1>ARIA</h1>
-				<p className="expansion">Agentic Reasoning and Intelligent Automation</p>
-				<p className="descriptor">Agentic SDLC Orchestrator</p>
-				<p className="slogan">Complexity orchestrated.</p>
-				<p className="slogan">Simplicity delivered.</p>
-			</div>
-		</header>
-	);
-}
-
-function Why({ t }) {
-	return (
-		<section id="why" aria-labelledby="why-title">
-			<h2 id="why-title">{t.why.title}</h2>
-			<p>{t.why.text}</p>
-			<ul className="points">
-				{t.why.points.map((point) => (
-					<li key={point}>{point}</li>
-				))}
-			</ul>
-		</section>
-	);
-}
-
-function Made({ t }) {
-	return (
-		<section id="made" aria-labelledby="made-title">
-			<h2 id="made-title">{t.made.title}</h2>
-			<p>{t.made.text}</p>
-			<ul className="inline-links">
-				<li>
-					<a href={`${REPO}/blob/main/docs/validation/0001.md`}>{t.made.validation}</a>
-				</li>
-			</ul>
-		</section>
-	);
-}
-
-function HowItWorks({ t }) {
-	return (
-		<section id="how" aria-labelledby="how-title">
-			<h2 id="how-title">{t.how.title}</h2>
-			<ol className="steps">
-				{t.how.steps.map(({ name, text }) => (
-					<li key={name}>
-						<span className="name">{name}</span>
-						<span className="text">{text}</span>
-					</li>
-				))}
-			</ol>
-		</section>
-	);
-}
-
-function Cards({ t }) {
-	const targets = PAGES.filter((entry) => entry.path);
-	return (
-		<section id="deeper" aria-labelledby="deeper-title">
-			<h2 id="deeper-title" className="kicker">
-				{t.cards.title}
-			</h2>
-			<ul className="cards">
-				{t.cards.items.map(({ title, text }, index) => (
-					<li key={title}>
-						<a href={targets[index].path}>
-							<span className="number">{String(index + 1).padStart(2, "0")}</span>
-							<span className="card-title">{title}</span>
-							<span className="card-text">{text}</span>
-						</a>
-					</li>
-				))}
-			</ul>
-		</section>
-	);
-}
-
-function Install({ releases, t }) {
-	const latest = releases[0];
-	return (
-		<section id="install" aria-labelledby="install-title">
-			<h2 id="install-title">{t.install.title}</h2>
-			<p>{t.install.intro}</p>
-			<pre>
-				<code>{installCommands(latest).join("\n")}</code>
-			</pre>
-			{latest ? <p className="note">{t.install.latest.replace("{tag}", latest.tag)}</p> : null}
-			<p>
-				<a href="/setup/">{t.install.fullSetup} →</a>
-			</p>
-		</section>
-	);
-}
-
-function Releases({ releases, locale, t }) {
-	return (
-		<section id="releases" aria-labelledby="releases-title">
-			<h2 id="releases-title">{t.releases.title}</h2>
-			{releases.length === 0 ? (
-				<p className="note">{t.releases.empty}</p>
-			) : (
-				<ul className="releases">
-					{releases.map((release) => (
-						<li key={release.tag}>
-							<a className="tag" href={release.url}>
-								{release.tag}
-							</a>
-							<span className="name">
-								{release.name}
-								{release.prerelease ? <span className="label"> · {t.releases.prerelease}</span> : null}
-							</span>
-							<time className="date" dateTime={release.date}>
-								{formatDate(release.date, locale)}
-							</time>
-						</li>
-					))}
-				</ul>
-			)}
-			<p>
-				<a href={`${REPO}/releases`}>{t.releases.all}</a>
-			</p>
-		</section>
-	);
-}
-
-export function overviewHeadings(t) {
-	return [
-		{ id: "why", text: t.why.title },
-		{ id: "made", text: t.made.title },
-		{ id: "how", text: t.how.title },
-		{ id: "install", text: t.install.title },
-		{ id: "releases", text: t.releases.title },
-	];
-}
-
-function Overview({ locale, t, releases }) {
-	return (
-		<>
-			<Signature />
-			<Why t={t} />
-			<Made t={t} />
-			<HowItWorks t={t} />
-			<Cards t={t} />
-			<Install releases={releases} t={t} />
-			<Releases releases={releases} locale={locale} t={t} />
-		</>
-	);
-}
-
-function PageHead({ page }) {
+function PageHead({ page, t }) {
 	return (
 		<header className="page-head">
-			<p className="kicker">{page.kicker}</p>
-			<h1>{page.title}</h1>
-			<p className="lede">{page.lede}</p>
+			<p className="eyebrow">{page.kicker}</p>
+			<h1 className="display page-title">{page.title}</h1>
+			<p className="page-lede">{page.lede}</p>
 			<p className="edit">
-				<a href={`${REPO}/blob/main/${page.source}`}>Edit on GitHub</a>
+				<a href={`${REPO}/blob/main/${page.source}`}>{t.docs.edit}</a>
 			</p>
 		</header>
 	);
@@ -339,13 +523,13 @@ function SkillsReference({ plugin }) {
 									<p className="entry-name">
 										<code>/aria-orchestrator:{skill.name}</code>
 									</p>
-									<p className="entry-summary"><Inline text={skill.summary} capitalize /></p>
-									<p className="entry-text"><Inline text={skill.description} /></p>
-									<Meta
-										items={[
-											skill.effort && `Effort: ${skill.effort}`,
-										]}
-									/>
+									<p className="entry-summary">
+										<Inline text={skill.summary} capitalize />
+									</p>
+									<p className="entry-text">
+										<Inline text={skill.description} />
+									</p>
+									<Meta items={[skill.effort && `Effort: ${skill.effort}`]} />
 									<a className="entry-source" href={`${REPO}/blob/main/skills/${skill.name}/SKILL.md`}>
 										SKILL.md
 									</a>
@@ -367,7 +551,9 @@ function SkillsReference({ plugin }) {
 							<p className="entry-name">
 								<code>{agent.name}</code>
 							</p>
-							<p className="entry-text"><Inline text={agent.description} /></p>
+							<p className="entry-text">
+								<Inline text={agent.description} />
+							</p>
 							<Meta
 								items={[
 									`Model: ${agent.model}`,
@@ -412,7 +598,9 @@ function SkillsReference({ plugin }) {
 							<p className="entry-name">
 								<code>/aria-orchestrator:{workflow.name}</code>
 							</p>
-							<p className="entry-text"><Inline text={workflow.description} /></p>
+							<p className="entry-text">
+								<Inline text={workflow.description} />
+							</p>
 							<a className="entry-source" href={`${REPO}/blob/main/workflows/${workflow.file}`}>
 								{workflow.file}
 							</a>
@@ -424,53 +612,42 @@ function SkillsReference({ plugin }) {
 	);
 }
 
-function Footer({ t }) {
+function DocPage({ page, t, releases, content, plugin, headings }) {
 	return (
-		<footer>
-			<ul className="footer-links">
-				<li>
-					<a href={REPO}>{t.footer.repository}</a>
-				</li>
-				<li>
-					<a href={`${REPO}/blob/main/LICENSE`}>{t.footer.license}</a>
-				</li>
-			</ul>
-			<p className="author">
-				<img src="/author-mark.png" srcSet="/author-mark@2x.png 2x" width="32" height="32" alt="" loading="lazy" />
-				<span>{t.footer.author}</span>
-			</p>
-		</footer>
+		<div className="container doc-shell">
+			<DocNav page={page} headings={headings} t={t} />
+			<div className="doc-main">
+				<PageHead page={page} t={t} />
+				{page.id === "skills" ? (
+					<>
+						<Prose html={content.html} />
+						<SkillsReference plugin={plugin} />
+					</>
+				) : (
+					<Prose html={content.html.replace("<!-- install -->", installHtml(releases))} />
+				)}
+			</div>
+		</div>
 	);
 }
 
-// headings: the `##` anchors of the current page, for the sidebar.
-export function Page({ page = PAGES[0], locale, locales, t, releases, content, plugin, headings, overviewPath = "/" }) {
-	const english = page.id !== "overview";
-	let body;
-	if (page.id === "overview") body = <Overview locale={locale} t={t} releases={releases} />;
-	else if (page.id === "skills")
-		body = (
-			<>
-				<PageHead page={page} />
-				<Prose html={content.html} />
-				<SkillsReference plugin={plugin} />
-			</>
-		);
-	else
-		body = (
-			<>
-				<PageHead page={page} />
-				<Prose html={content.html.replace("<!-- install -->", installHtml(releases))} />
-			</>
-		);
+// --- Page ----------------------------------------------------------------------
+
+// headings: the `##` anchors of a doc page, for its section nav.
+// overviewPath: the Overview in the page's language (`/`, `/pt-br/`, `/es/`).
+export function Page({ page = PAGES[0], locale, locales, t, releases, content, plugin, headings = [], overviewPath = "/" }) {
+	const overview = page.id === "overview";
 	return (
-		<div className="shell">
-			<Sidebar page={page} overviewPath={overviewPath} headings={headings} t={t} english={english || locale === "en-US"} />
-			<div className="column">
-				<Controls locale={locale} locales={locales} t={t} english={english} />
-				<main className={english ? "doc" : "home"}>{body}</main>
-				<Footer t={t} />
-			</div>
-		</div>
+		<>
+			<Header locales={locales} t={t} home={overviewPath} current={overview ? locale : null} />
+			<main id="top" className={overview ? "home" : "doc"}>
+				{overview ? (
+					<Overview locale={locale} t={t} releases={releases} plugin={plugin} />
+				) : (
+					<DocPage page={page} t={t} releases={releases} content={content} plugin={plugin} headings={headings} />
+				)}
+			</main>
+			<Footer locale={locale} t={t} home={overviewPath} releases={releases} />
+		</>
 	);
 }

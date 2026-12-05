@@ -28,9 +28,12 @@ test("how it works has the same five steps in every locale", () => {
 	for (const code of LOCALES) assert.equal(strings[code].how.steps.length, 5, code);
 });
 
-test("first steps name the same commands in every locale", () => {
-	const commands = (code) => strings[code].install.steps.map((step) => step.command);
-	for (const code of LOCALES) assert.deepEqual(commands(code), commands("en-US"), code);
+test("why ARIA has the same five rules in every locale", () => {
+	for (const code of LOCALES) assert.equal(strings[code].why.rules.length, 5, code);
+});
+
+test("the docs cards name the three doc pages in every locale", () => {
+	for (const code of LOCALES) assert.equal(strings[code].docs.items.length, 3, code);
 });
 
 test("footer texts are the owner's exact copy", () => {
