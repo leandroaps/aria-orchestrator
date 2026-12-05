@@ -13,7 +13,7 @@ import { RUN_ID_PATTERN, scrubGitLocationEnv } from "../lib/approval-registry.mj
 import { CONFIG_FILE, ConfigError, loadConfig, normalizeConfig } from "../lib/config.mjs";
 import { buildExecutionGraph, listSpecDirs, resolveSpec } from "../lib/execution-graph.mjs";
 import { ScopeError, changedScope, classifyImpact } from "../lib/impact.mjs";
-import { InitWriteError, inferConfig, planInit, redactProblems, writeInit } from "../lib/init.mjs";
+import { InitWriteError, inferConfig, initWriteProblem, planInit, redactProblems, writeInit } from "../lib/init.mjs";
 import {
 	TASK_ID_PATTERN,
 	acceptCommand,
@@ -37,6 +37,7 @@ import {
 import { retroJson, retroReport, retroText } from "../lib/retro.mjs";
 import { renderRunStatus } from "../lib/experience/run-status.mjs";
 import { manualGate } from "../lib/push-gate.mjs";
+import { escapeControl, jsonText } from "../lib/terminal-text.mjs";
 import { REQUIRED_WORKFLOWS, workflowProblems } from "../lib/workflow-check.mjs";
 import { contractFindings } from "../lib/contracts.mjs";
 import { createTheme, detectTerminal } from "../lib/experience/terminal.mjs";
@@ -350,11 +351,13 @@ function runCommand(ctx, execute, render) {
 		result = execute();
 	} catch (error) {
 		if (error instanceof UsageError || error instanceof ConfigError) throw error;
+		// The message may quote a run file's values (a manifest's state): a
+		// control sequence in them is shown escaped, never run (#52).
 		if (ctx.json) {
-			ctx.out.stdout(JSON.stringify({ ok: false, error: error.message, problems: error.problems }));
+			ctx.out.stdout(jsonText({ ok: false, error: error.message, problems: error.problems }));
 		} else {
-			ctx.out.stderr(`aria ${ctx.command}: ${error.message}`);
-			for (const problem of error.problems ?? []) ctx.out.stderr(`  - ${problem}`);
+			ctx.out.stderr(`aria ${ctx.command}: ${escapeControl(error.message)}`);
+			for (const problem of error.problems ?? []) ctx.out.stderr(`  - ${escapeControl(problem)}`);
 		}
 		return 1;
 	}
@@ -573,16 +576,20 @@ function gateCommand(ctx) {
 
 // --- Init --------------------------------------------------------------------------
 
+// A --from config's agent names stay named in its problems (R3.4), so a
+// control sequence in a name is shown escaped, never run (#64).
 function refuseInit(ctx, problems) {
-	if (ctx.json) ctx.out.stdout(JSON.stringify({ ok: false, problems }));
+	if (ctx.json) ctx.out.stdout(jsonText({ ok: false, problems }));
 	else {
-		ctx.out.stderr(`aria init: nothing was written:\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
+		ctx.out.stderr(
+			`aria init: nothing was written:\n${problems.map((problem) => `  - ${escapeControl(problem)}`).join("\n")}`,
+		);
 	}
 	return 1;
 }
 
 function failInitWrite(ctx, error) {
-	const problems = [`cannot write ${error.failed}; aria.config.json was not written, so aria init can run again`];
+	const problems = [initWriteProblem(error)];
 	if (ctx.json) {
 		ctx.out.stdout(JSON.stringify({ ok: false, problems, written: error.written }));
 		return 1;
@@ -679,7 +686,7 @@ function retro(ctx, [runId]) {
 	try {
 		output = ctx.json ? [retroJson(retroReport(ctx.root, runId))] : retroText(ctx.root, runId);
 	} catch (error) {
-		ctx.out.stderr(`aria retro: ${error.message}`);
+		ctx.out.stderr(`aria retro: ${escapeControl(error.message)}`);
 		return 1;
 	}
 	for (const line of output) ctx.out.stdout(line);
