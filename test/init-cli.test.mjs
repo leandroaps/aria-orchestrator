@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+	chmodSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
@@ -513,4 +514,234 @@ test("R4.3: the missing-config error names /aria-orchestrator:setup and aria ini
 	assert.equal(result.code, 1, result.text);
 	assert.ok(result.text.includes("/aria-orchestrator:setup"), result.text);
 	assert.ok(result.text.includes("aria init"), result.text);
+});
+
+// --- Spec 0010: setup hardening ----------------------------------------------------------
+
+const ROOT_USER = typeof process.getuid === "function" && process.getuid() === 0;
+
+// R1.1, R1.2, R1.3: each unsafe entry is refused, naming the agent, with the
+// whole tree unchanged, with and without --dry-run.
+const UNSAFE = [
+	["R1.1", "a backtick", "allowedPaths", "src/`x`/**"],
+	["R1.2", "C1 control U+0085", "allowedPaths", "src/\u0085x"],
+	["R1.2", "C1 control U+0085", "defaultVerification", "npm test\u0085"],
+	["R1.2", "C1 control U+009F", "allowedPaths", "src/\u009fx"],
+	["R1.2", "C1 control U+0080", "defaultVerification", "\u0080npm test"],
+	["R1.2", "line separator U+2028", "allowedPaths", "src/ - injected"],
+	["R1.2", "line separator U+2028", "defaultVerification", "npm test - injected"],
+	["R1.2", "paragraph separator U+2029", "allowedPaths", "src/ - injected"],
+	["R1.2", "paragraph separator U+2029", "defaultVerification", "npm test - injected"],
+];
+
+for (const [req, label, field, value] of UNSAFE) {
+	test(`${req}, R1.3: ${label} in ${field} is refused, naming the agent, with nothing written`, (t) => {
+		const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/" } });
+		const from = adjusted(fx, (config) => {
+			config.agents.code[field] = [value];
+		});
+		for (const flags of [[], ["--dry-run"], ["--json"]]) {
+			assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags], "code");
+		}
+		assert.equal(existsSync(join(fx.root, "aria.config.json")), false);
+		assert.equal(readFileSync(join(fx.root, ".gitignore"), "utf8"), "node_modules/");
+	});
+}
+
+test("R1.1: a backtick in defaultVerification is not refused by the allowedPaths check", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const from = adjusted(fx, (config) => {
+		config.agents.code.defaultVerification = ["echo `date`"];
+	});
+	assert.equal(aria(["init", "--from", from, "--dry-run"], fx.root).code, 0);
+});
+
+// R2.1, R2.4: the config is written after every other file.
+test("R2.1, R2.4: writeInit throws an InitWriteError and leaves no aria.config.json when an agent file appears after planInit", async (t) => {
+	const mod = await import("../lib/init.mjs");
+	assert.equal(typeof mod.InitWriteError, "function", "lib/init.mjs must export InitWriteError");
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const plan = mod.planInit(fx.root, proposal(fx.root).config);
+	assert.deepEqual(plan.problems, []);
+	mkdirSync(join(fx.root, ".claude", "agents"), { recursive: true });
+	writeFileSync(join(fx.root, ".claude", "agents", "code.md"), "appeared after the checks\n");
+	let caught;
+	try {
+		mod.writeInit(fx.root, plan);
+	} catch (error) {
+		caught = error;
+	}
+	assert.ok(caught instanceof mod.InitWriteError, `expected an InitWriteError, got ${caught}`);
+	assert.equal(caught.failed, ".claude/agents/code.md");
+	assert.ok(Array.isArray(caught.written) && caught.written.includes(".gitignore"), JSON.stringify(caught.written));
+	assert.equal(caught.written.includes("aria.config.json"), false);
+	assert.equal(existsSync(join(fx.root, "aria.config.json")), false, "the config must be written last");
+	assert.equal(readFileSync(join(fx.root, ".claude", "agents", "code.md"), "utf8"), "appeared after the checks\n");
+	// R2.4: a retry on the same workspace is not refused for an existing config.
+	assert.equal(mod.planInit(fx.root, proposal(fx.root).config).problems.some((p) => p.startsWith("aria.config.json")), false);
+});
+
+test("R2.1: a successful init writes the same files as before, the config included", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	assert.equal(aria(["init"], fx.root).code, 0);
+	assert.ok(existsSync(join(fx.root, "aria.config.json")));
+	assert.ok(existsSync(join(fx.root, ".claude/agents/code.md")));
+	assert.ok(readFileSync(join(fx.root, ".gitignore"), "utf8").includes(".aria/"));
+});
+
+// R2.2, R2.3, R2.4, R2.5: the CLI against a write that fails in the middle.
+function failingWrite(t) {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const agents = join(fx.root, ".claude", "agents");
+	mkdirSync(agents, { recursive: true });
+	chmodSync(agents, 0o555);
+	t.after(() => {
+		// The fixture's cleanup may already have removed the directory.
+		if (existsSync(agents)) chmodSync(agents, 0o755);
+	});
+	return fx;
+}
+
+test("R2.2, R2.3, R2.4: a failed write names the failed and the written files, prints no stack and no config", { skip: ROOT_USER && "root ignores directory modes" }, (t) => {
+	const fx = failingWrite(t);
+	const result = aria(["init"], fx.root);
+	assert.equal(result.code, 1, result.text);
+	assert.ok(result.text.includes(".claude/agents/code.md"), `the failed file is not named: ${result.text}`);
+	assert.ok(result.text.includes(".gitignore"), `the written file is not listed: ${result.text}`);
+	assert.doesNotMatch(result.text, /^\s+at /m, "no stack trace");
+	assert.equal(existsSync(join(fx.root, "aria.config.json")), false);
+	assert.ok(readFileSync(join(fx.root, ".gitignore"), "utf8").includes(".aria/"));
+	// R2.4: running it again is not refused for an existing config.
+	assert.doesNotMatch(aria(["init", "--dry-run"], fx.root).text, /already exists/);
+});
+
+test("R2.5: --json prints { ok: false, problems, written } when a write fails", { skip: ROOT_USER && "root ignores directory modes" }, (t) => {
+	const fx = failingWrite(t);
+	const result = aria(["init", "--json"], fx.root);
+	assert.equal(result.code, 1, result.text);
+	const json = result.json();
+	assert.equal(json.ok, false);
+	assert.ok(Array.isArray(json.problems) && json.problems.some((p) => p.includes(".claude/agents/code.md")), JSON.stringify(json));
+	assert.ok(Array.isArray(json.written) && json.written.includes(".gitignore"), JSON.stringify(json));
+	assert.equal(json.written.includes("aria.config.json"), false);
+	assert.doesNotMatch(result.text, /^\s+at /m, "no stack trace");
+});
+
+// R3: no error echoes the --from file.
+test("R3.1, R3.2: a --from file that is not JSON is named, with its position and none of its content", (t) => {
+	for (const flags of [[], ["--json"]]) {
+		const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+		const from = fromFile(fx.container, '{"allowedPaths": SECRET_VALUE_123}');
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags], "adjusted.json");
+		assert.ok(!result.text.includes("SECRET_VALUE_123"), `the content leaked: ${result.text}`);
+		assert.ok(!result.text.includes("Unexpected token"), `the parser's message leaked: ${result.text}`);
+		// R3.2: the position, but only where this Node's parser reports one.
+		let parserMessage = "";
+		try {
+			JSON.parse('{"allowedPaths": SECRET_VALUE_123}');
+		} catch (error) {
+			parserMessage = error.message;
+		}
+		const position = parserMessage.match(/position (\d+)/)?.[1];
+		if (position) assert.ok(result.text.includes(`position ${position}`), `no position ${position} in: ${result.text}`);
+	}
+});
+
+test("R3.3: a shape problem names the field path and leaks no value from the --from file", (t) => {
+	for (const flags of [[], ["--json"]]) {
+		const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+		const from = adjusted(fx, (config) => {
+			config.agents.code.allowedPaths = "SECRET_VALUE_456";
+		});
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags], "agents.code.allowedPaths");
+		assert.ok(!result.text.includes("SECRET_VALUE_456"), `the value leaked: ${result.text}`);
+		assert.doesNotMatch(result.text, /found:/);
+	}
+});
+
+test("R3.3: a value in a wrong-typed or out-of-range field is not echoed", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const from = adjusted(fx, (config) => {
+		config.version = "SECRET_VALUE_457";
+		config.agents.code.mode = "SECRET_VALUE_458";
+	});
+	for (const flags of [[], ["--json"]]) {
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags]);
+		assert.ok(!result.text.includes("SECRET_VALUE_45"), `a value leaked: ${result.text}`);
+		assert.ok(result.text.includes("version") && result.text.includes("agents.code.mode"), result.text);
+	}
+});
+
+test("R3.3: the joined allowedPaths of a read-only agent are not echoed", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const readOnly = Object.entries(proposal(fx.root).config.agents).find(([, agent]) => agent.mode === "read-only")?.[0];
+	assert.ok(readOnly, "the proposal has no read-only agent");
+	const from = adjusted(fx, (config) => {
+		config.agents[readOnly].allowedPaths = ["SECRET_VALUE_459/**", "SECRET_VALUE_460/**"];
+	});
+	for (const flags of [[], ["--json"]]) {
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags], `agents.${readOnly}.allowedPaths`);
+		assert.ok(!result.text.includes("SECRET_VALUE_4"), `a value leaked: ${result.text}`);
+	}
+});
+
+test("R3.3: an invalid forbidden pattern is named without the pattern the parser quotes (S0010-FINAL-1)", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const from = adjusted(fx, (config) => {
+		config.contracts = {
+			forbidden: [
+				{ pattern: "SECRET_VALUE_999(", reason: "a reason" },
+				// " (found: " inside the pattern must not cut the redaction short.
+				{ pattern: "SECRET_VALUE_998 (found: x)(", reason: "a reason" },
+			],
+		};
+	});
+	for (const flags of [[], ["--json"]]) {
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags], "contracts.forbidden[0].pattern");
+		assert.ok(!result.text.includes("SECRET_VALUE_99"), `a value leaked: ${result.text}`);
+		assert.ok(result.text.includes("not a valid regular expression"), result.text);
+	}
+});
+
+test("R3.4: an unknown root key is counted, never named", (t) => {
+	for (const flags of [[], ["--json"]]) {
+		const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+		const from = adjusted(fx, (config) => {
+			config.SECRET_KEY_789 = true;
+		});
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags]);
+		assert.ok(!result.text.includes("SECRET_KEY_789"), `the key name leaked: ${result.text}`);
+		assert.match(result.text, /1 unknown key/, result.text);
+	}
+});
+
+test("R3.4: unknown keys under one parent become one count, with the did-you-mean suggestion kept", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const from = adjusted(fx, (config) => {
+		config.agents.code.SECRET_KEY_A = 1;
+		config.agents.code.SECRET_KEY_B = 2;
+		config.agents.code.allowedPathz = ["x/**"];
+	});
+	for (const flags of [[], ["--json"]]) {
+		const result = assertRefused(fx.container, fx.root, ["init", "--from", from, ...flags], "agents.code");
+		for (const name of ["SECRET_KEY_A", "SECRET_KEY_B", "allowedPathz"]) {
+			assert.ok(!result.text.includes(name), `the key name ${name} leaked: ${result.text}`);
+		}
+		assert.match(result.text, /agents\.code: 3 unknown keys/, result.text);
+		if (flags.includes("--json")) {
+			// JSON.stringify escapes the quotes, so check the parsed problem string.
+			const problems = result.json().problems;
+			assert.ok(problems.some((p) => p.includes('did you mean "allowedPaths"')), JSON.stringify(problems));
+		} else {
+			assert.ok(result.text.includes('did you mean "allowedPaths"'), result.text);
+		}
+	}
+});
+
+test("R3.4: an agent name stays named in an error", (t) => {
+	const fx = fixture(t, { dirs: ["src"], files: { ".gitignore": "node_modules/\n" } });
+	const from = adjusted(fx, (config) => {
+		config.agents.Bad_Name = { mode: "write", category: "implementation", allowedPaths: ["x/**"], defaultVerification: [] };
+	});
+	assertRefused(fx.container, fx.root, ["init", "--from", from], "Bad_Name");
 });
