@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { loadConfig } from "../lib/config.mjs";
 import {
 	buildExecutionGraph,
@@ -154,4 +156,86 @@ test("graph: an owner named like an Object prototype key is unknown", (t) => {
 	const [node] = buildExecutionGraph(join(root, "specs"), SPEC, loadConfig(root)).tasks;
 	assert.equal(node.unknownOwner, true);
 	assert.deepEqual(node.verification, ["npm test"]);
+});
+
+// --- Spec 0009, R1: a plan whose full-suite check would deadlock ------------------
+
+const BIN = fileURLToPath(new URL("../bin/aria.mjs", import.meta.url));
+
+function ariaCli(args, cwd) {
+	const result = spawnSync(process.execPath, [BIN, ...args], {
+		cwd,
+		encoding: "utf8",
+		env: { ...process.env, NO_COLOR: "1" },
+	});
+	return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+function planTask(id, title, owner, requirement, dependsOn, allowedPaths, verification) {
+	return `- [ ] **${id}** ${title} (\`${owner}\`) → ${requirement}
+
+  \`\`\`yaml task-meta
+  id: ${id}
+  depends_on: [${dependsOn.join(", ")}]
+  allowed_paths:
+${allowedPaths.map((path) => `    - ${path}`).join("\n")}
+  verification:
+${verification.map((command) => `    - ${command}`).join("\n")}
+  \`\`\`
+`;
+}
+
+const PLAN_HEADER = "# Tasks - deadlock fixture\n\n**Spec ID:** 0001\n**Status:** Approved\n\n";
+const CHECK = ["node tools/check.mjs"];
+const FULL_SUITE = ["npm test"];
+
+// The shape of the cancelled 0007 run: T1 (test, R1.1) feeds T2, which runs
+// the whole suite, while T3 also cites R1.1 and is not an ancestor of T2.
+function deadlockPlan({ t2DependsOn = ["T1"], t2Verification = FULL_SUITE } = {}) {
+	return (
+		PLAN_HEADER +
+		[
+			planTask("T1", "Failing tests", "test", "R1.1", [], ["e2e/**"], CHECK),
+			planTask("T2", "Runs the suite", "backend", "R1.2", t2DependsOn, ["src/server/**"], t2Verification),
+			planTask("T3", "Makes them pass", "backend", "R1.1", ["T1"], ["src/lib/**"], CHECK),
+		].join("\n")
+	);
+}
+
+const namesAll = (output, ...words) =>
+	output.split("\n").some((line) => words.every((word) => line.includes(word)));
+
+test("R1.1, R1.2: a full-suite task that holds a test task red until a later writer is a finding and exits 1", (t) => {
+	const root = workspace(t, { tasks: deadlockPlan() });
+	const { code, stdout, stderr } = ariaCli(["validate", "graph", "0001"], root);
+	assert.equal(code, 1, stdout + stderr);
+	assert.ok(namesAll(stdout + stderr, "T2", "T1", "T3", "R1.1"), `no finding names T2, T1, T3 and R1.1:\n${stdout}${stderr}`);
+});
+
+test("R1.1: an ancestor test task reached through another task still counts", (t) => {
+	const tasks =
+		PLAN_HEADER +
+		[
+			planTask("T1", "Failing tests", "test", "R1.1", [], ["e2e/**"], CHECK),
+			planTask("T2", "Middle", "backend", "R1.2", ["T1"], ["src/server/**"], CHECK),
+			planTask("T3", "Makes them pass", "backend", "R1.1", ["T1"], ["src/lib/**"], CHECK),
+			planTask("T4", "Runs the suite", "backend", "R1.3", ["T2"], ["src/db/**"], FULL_SUITE),
+		].join("\n");
+	const root = workspace(t, { tasks });
+	const { code, stdout, stderr } = ariaCli(["validate", "graph", "0001"], root);
+	assert.equal(code, 1, stdout + stderr);
+	assert.ok(namesAll(stdout + stderr, "T4", "T1", "T3", "R1.1"), `${stdout}${stderr}`);
+});
+
+test("R1.3: no finding when every writer of the test task's requirements is T or an ancestor of T", (t) => {
+	const root = workspace(t, { tasks: deadlockPlan({ t2DependsOn: ["T1", "T3"] }) });
+	const { code, stdout, stderr } = ariaCli(["validate", "graph", "0001"], root);
+	assert.equal(code, 0, stdout + stderr);
+	assert.match(stdout, /0 findings/);
+});
+
+test("R1.3: a task whose check is not the full suite is never a finding", (t) => {
+	const root = workspace(t, { tasks: deadlockPlan({ t2Verification: CHECK }) });
+	const { code, stdout, stderr } = ariaCli(["validate", "graph", "0001"], root);
+	assert.equal(code, 0, stdout + stderr);
 });

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Added
+
+- `aria validate graph` and `aria run create` refuse a plan whose
+  full-suite task (`npm test`) would run the tests of an ancestor test task
+  while a writer task for the same requirement is not an ancestor, a
+  deadlock the run would only find after approval.
+- `aria run create <spec> --carry <run-id>` carries over the tasks a
+  cancelled or failed run accepted, when their files are committed at
+  `HEAD` with the accepted content, their plan entry is unchanged and their
+  `verification` passes again. `aria run plan` lists carried tasks, the plan
+  digest covers them, and a `task_carried` event is recorded. The
+  orchestrate skill's cancel-and-recreate section uses it.
+
+### Changed
+
+- The tool guard matches the approval channel by file name token instead of
+  by substring, so a command that only names a test file is no longer
+  denied, while Bash access to the channel's files stays denied.
+
 ## 0.2.2 — 2026-12-05
 
 Closes every issue left open after 0.2.1: the run controller caps a

@@ -303,6 +303,36 @@ Do not write to the worktree while a verification runs: `accept` compares
 the tree before and after each check, and a concurrent edit voids the
 evidence.
 
+### Re-creating with `--carry`
+
+After the cancel, and after the superseded files are inspected or committed,
+re-create the run so the tasks already accepted are not dispatched again:
+
+```bash
+aria run create <spec> --carry <run-id>
+```
+
+The source run must be `cancelled` or `failed`, for the same spec, with an
+approval in the registry that matches its stored plan. A task is carried
+only when its recorded evidence passed, its changed files are committed at
+`HEAD` with the accepted content, its `task-meta` and cited requirements
+are unchanged, and its `verification` passes again at `HEAD`. Any other
+task stays pending.
+
+For each carried task the new run drops exactly these steps: dispatching the
+worker, the worker's own run, and the first `accept`. Nothing else is
+dropped:
+
+- `aria run plan` still presents the plan, now listing each carried task
+  with the run it came from, and the owner still approves it.
+- `record-approval` still happens in the new run.
+- Review, security review and `run close` still apply, and `run close`
+  re-checks each carried task against `HEAD`.
+
+Never use `--carry` to skip an approval, a plan presentation or a review.
+If a carried task's files change after the run is created, it stops
+counting as accepted.
+
 ## Session context: `/clear`, `/compact` and resuming
 
 A run does not need to fit in one session. Its state lives in `.aria/runs/`
