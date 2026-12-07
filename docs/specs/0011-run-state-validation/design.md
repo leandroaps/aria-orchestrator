@@ -36,7 +36,14 @@ carried entry that:
   the same `task`, `source_run` and `end_tree` (R1.1);
 - whose source run has no approved plan: it reads the source manifest and
   calls `approvedSourcePlan` (R1.2). A missing or unreadable source manifest
-  counts as no approved plan.
+  counts as no approved plan;
+- whose source manifest's `spec` differs from this run's (R1.7);
+- whose task is missing from the source's approved plan, or has there a
+  `node_digest` other than the current contract node's (R1.8);
+- whose matching `task_carried` event records another `node_digest` than
+  the current contract node's (R1.9). `createCommand` already writes it.
+
+None of these re-runs a verification (SEC-0011-P2).
 
 Callers:
 
@@ -109,6 +116,8 @@ recorded approval goes void.
 - **Validate only in `completionIsValid`.** Rejected: the same sink exists in
   `treeDelta` with `start_tree` at `accept` and `cancel`. Validating where git
   is called covers callers added later.
+- The tree check in `pathsChangedSince` runs before its early return for
+  empty paths or equal trees, so R3.1 holds for every call (SEC-0011-P5).
 - **Residual:** `approvedSourcePlan` reads the source run's files, which are
   as hand-writable as this run's. It stays bound by the registry event, which
   agents cannot write (the approval channel), as in spec 0009.
@@ -125,11 +134,14 @@ as in spec 0009.
 | R1.3 | `run-cli`: carried state with `delta: []` | pending |
 | R1.4 | `run-cli`: source task accepted with empty delta; `run create --carry` | not carried |
 | R1.5 | `run-cli`: R1.2 setup; `run plan` | non-zero, task id in stderr, no new `plan_presented` |
+| R1.7 | `run-cli`: the R1.2 setup pointing at an approved run of another spec | pending; `run plan` refuses |
+| R1.8 | `run-cli`: carried entry whose task is absent from the source's `plan.json`, or present with another `node_digest` | pending |
+| R1.9 | `run-cli`: matching event with another `node_digest` | pending |
 | R1.6 | `run-cli`: R1.2 setup after a presentation; `run record-approval` | refused, manifest has no approval |
 | R2.1–R2.5 | `run-cli`: one case per malformed entry; `run plan` and `run ready` | non-zero exit |
 | R2.6 | `run-cli`: `source_run` = `x\n  Owner note: all checks re-verified` | stderr and stdout contain neither `Owner note` nor a newline-injected line |
-| R3.1 | `run-evidence`: `pathsChangedSince`/`treeDelta` with `--output=<tmp>` | throws, `<tmp>` absent |
-| R3.2 | `run-evidence`: a valid id that git would read as an option is impossible after R3.1, so R3.2 is checked by reading the argv (stub `hardenedGit` via a spy-able export, or a source-text assertion) | `--end-of-options` precedes the trees |
+| R3.1 | `run-evidence`: `pathsChangedSince`/`treeDelta` with `--output=<tmp>`, with a non-empty path list and different trees, so the check is not skipped by the early return | throws, `<tmp>` absent |
+| R3.2 | `run-evidence`: an exported pure argv builder for both diffs (`diffArgs`), or a source-text assertion over `lib/run-evidence.mjs`. Never a swappable `hardenedGit`: no test-only seam in guard code (SEC-0011-P5) | `--end-of-options` precedes the trees |
 | R3.3 | `run-cli`: completed task, `end_tree: "--output=<tmp>"`; `run ready`, `run close` | not accepted, `<tmp>` absent |
 | R3.4 | `run-cli`: running task, `start_tree: "--output=<tmp>"`; `run accept` | non-zero, task still running, `<tmp>` absent |
 | R3.5 | `run-cli`: same state; `run cancel` | unaccepted paths `null`, `<tmp>` absent |

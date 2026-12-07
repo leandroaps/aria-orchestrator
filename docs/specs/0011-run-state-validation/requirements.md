@@ -46,8 +46,11 @@ hand-writable run state used without validation, and close together.
 - **R1.2** IF the source run of a carried entry has no approved plan (spec 0009 R2.7: stored `plan.json` matching the digest its registry-backed approval recorded), THEN readiness and `aria run close` SHALL treat that task as pending.
 - **R1.3** IF the state of a carried task records an empty `delta`, THEN readiness and `aria run close` SHALL treat that task as pending.
 - **R1.4** IF a task of the source run records an empty `delta`, THEN `aria run create --carry` SHALL leave that task pending.
-- **R1.5** IF any carried entry fails R1.1 or R1.2, THEN `aria run plan` SHALL exit non-zero with an error naming the task, and SHALL record no `plan_presented` event.
-- **R1.6** IF any carried entry fails R1.1 or R1.2, THEN `aria run record-approval` SHALL refuse with an error naming the task, and SHALL record no approval.
+- **R1.5** IF any carried entry fails R1.1, R1.2, R1.7, R1.8 or R1.9, THEN `aria run plan` SHALL exit non-zero with an error naming the task, and SHALL record no `plan_presented` event.
+- **R1.6** IF any carried entry fails R1.1, R1.2, R1.7, R1.8 or R1.9, THEN `aria run record-approval` SHALL refuse with an error naming the task, and SHALL record no approval.
+- **R1.7** IF the source run of a carried entry belongs to another spec than this run, THEN readiness and `aria run close` SHALL treat that task as pending.
+- **R1.8** IF the source run's approved `plan.json` has no task with the carried task's id and the same `node_digest` as that task in this run's contract, THEN readiness and `aria run close` SHALL treat that task as pending.
+- **R1.9** IF the matching `task_carried` event of R1.1 records a `node_digest` other than that task's `node_digest` in this run's contract, THEN readiness and `aria run close` SHALL treat that task as pending.
 
 ### R2. As the owner, I want a malformed carried entry refused before I see the plan, so that the approval question shows nothing it did not check
 
@@ -86,3 +89,6 @@ hand-writable run state used without validation, and close together.
    deltas for tasks whose `allowed_paths` is `[]`?~~ Decided by the owner
    (2026-12-05): no. A task always has content to carry; an empty delta is
    never carried.
+2. ~~Should the re-check also bind the source run's spec and the task's
+   `node_digest` (security pre-review SEC-0011-P2)?~~ Decided by the owner
+   (2026-12-07): yes, R1.7 to R1.9.
