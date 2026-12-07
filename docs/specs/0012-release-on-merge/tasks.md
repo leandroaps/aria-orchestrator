@@ -10,6 +10,12 @@
   `mkdtemp` git repositories. Record the red run in the handoff (the script
   does not exist yet).
 
+  Isolation (SEC-0012-P5): create and change the temporary repositories
+  only through the `git()` helper of `test/helpers/workspace.mjs`; give
+  every CLI spawn an explicit `cwd` inside the temporary repository and an
+  `env` whose `GITHUB_OUTPUT` points to a temporary file; never run
+  `git config --global`, and never touch the real repository.
+
   ```yaml task-meta
   id: T1
   depends_on: []
@@ -19,14 +25,18 @@
     - node --check test/release-version.test.mjs
   ```
 
-- [ ] **T2** Process and docs (`content`) → R3.1, R3.2
+- [ ] **T2** Process and docs (`content`) → R3.1, R3.2, R3.3
 
-  `skills/orchestrate/SKILL.md` step 12: before marking the pull request
-  ready, bump the patch version in `.claude-plugin/plugin.json` and
-  `package.json` and move the `## Unreleased` entries into
-  `## <version> — <date>`; the merge publishes it. `README.md`: the status
-  line no longer names a version. `CHANGELOG.md`: Unreleased entries for
-  this spec (moved to 0.2.4 at close-out).
+  `skills/orchestrate/SKILL.md` step 12 (R3.1, R3.3): one conditional
+  paragraph before "Mark the draft pull request…": where the project's
+  `CLAUDE.md` or `AGENTS.md` requires a release on every merge, bump the
+  version and write the CHANGELOG section as that file describes, before
+  marking the pull request ready. No file name, version field or CHANGELOG
+  layout of this repository in the skill; with no such rule, the skill
+  says nothing about versions, and "Merge and deploy stay outside this
+  skill" stays. `README.md`: the status line no longer names a version.
+  `CHANGELOG.md`: Unreleased entries for this spec (moved to 0.2.4 at
+  close-out).
 
   ```yaml task-meta
   id: T2
@@ -41,22 +51,37 @@
 
 The script and the two workflows (`.github/scripts/release-version.mjs`,
 `.github/workflows/ci.yml`, `.github/workflows/release.yml`; R1.1 to R1.8,
-R2.1 to R2.8) are not a task of this plan. `.github/**` is no agent's
-territory, and `aria validate graph` refuses `lead` as a task owner (it
-fails "owner \"lead\" is not an agent", although the spec skill allows
-it; issue to follow). As spec 0009's R3, the Lead writes them by hand on
-this branch after T1 and T2 are accepted, as in `design.md` §1, makes
-T1's tests green with `npm test`, and the closing `security` review reads
-them against the checks below.
+R2.1 to R2.11), the root `CLAUDE.md` (R3.4) and the `ci-cd` impact rule in
+`aria.config.json` (R4.1) are not a task of this plan. None of them is an
+agent's territory, and `aria validate graph` refuses `lead` as a task owner
+(it fails "owner \"lead\" is not an agent", although the spec skill
+allows it; issue to follow). As spec 0009's R3, the Lead writes them by
+hand on this branch after T1 and T2 are accepted, as in `design.md` §1,
+makes T1's tests green with `npm test`, and commits them as one separate
+commit whose SHA goes to the closing `security` review, which reads that
+diff against the checks below.
 
 ## Lead checks before accepting
 
-- T1: the red run fails only in `test/release-version.test.mjs`.
+- T1: the red run fails only in `test/release-version.test.mjs`; the test
+  spawns the CLI with an explicit `cwd` and a temporary `GITHUB_OUTPUT`,
+  and builds repositories only through `test/helpers/workspace.mjs`.
+- T2: step 12's bump paragraph is conditional on the project's
+  `CLAUDE.md`/`AGENTS.md` and names no file of this repository (R3.3).
+- To make T1 green the Lead edits only `.github/**`; any change to
+  `test/release-version.test.mjs` goes back to `test`.
 - Lead's `.github` change: `release.yml` has no `${{ … }}` inside a `run:`; job permissions are
   exactly `contents: write` and `actions: write`; the `if:` names this
-  repository; every action in the release job is pinned by SHA.
+  repository, `push` and `refs/heads/main`; no `workflow_dispatch`
+  trigger; checkout has `persist-credentials: false`; `GH_TOKEN` only on
+  the `gh` steps; the tag lookup is `git ls-remote --exit-code` and only
+  exit 2 counts as absent; every action in the release job is pinned by
+  SHA.
 - Lead's `.github` change: `ci.yml`'s `version` job runs on `pull_request` only and holds
   `contents: read`.
+- Lead's config change: `aria classify` on `.github/workflows/release.yml`
+  reports `security` required by rule `ci-cd` (R4.1); `CLAUDE.md` states
+  the rule of R3.4.
 
 ## Manual/external verification
 
@@ -67,8 +92,12 @@ them against the checks below.
   by the `release` workflow.
 - R2.3: the owner (or the Lead) reruns the `release` workflow on that merge
   commit; it ends green and creates nothing.
-- R2.6, R2.7, R2.8: the Lead and the closing `security` review read
+- R2.6, R2.7, R2.8, R2.9, R2.10, R2.11: the Lead and the closing `security` review read
   `release.yml` against the Lead checks above.
+- R3.4: the Lead writes `CLAUDE.md`; the closing `security` review and the
+  owner read it in the pull request.
+- R4.1: the Lead runs the `aria classify` command of `design.md` §5 and
+  records its output.
 
 ## Done criteria
 
