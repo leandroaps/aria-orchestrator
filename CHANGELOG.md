@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.2.3 — 2026-12-07
+
+Ships specs 0009 and 0011. A plan that would deadlock on its own red tests
+is refused before the approval click; a re-created run can carry over the
+tasks a cancelled run already accepted; and the carried list, and every
+tree id read from run state, is validated before it is trusted, printed or
+handed to git.
+
+### Known issues
+
+- Tool-guard residuals accepted in spec 0009 stay open in issue #70: a
+  short glob that expands to an approval-channel file, programs that rename
+  their own operands, and `aria run create` not being lead-only.
+- The carried-task re-check does not tie an entry to a completion recorded
+  in the source run (SEC-0011-F1, Low, issue #80). The carried list is
+  still part of the plan the owner approves.
+
 ### Security
 
 - The carried list a run read from its state is re-validated after
