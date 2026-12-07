@@ -43,13 +43,35 @@ test("workflows take the Node version from .nvmrc", () => {
 	}
 });
 
+// The major of an action ref: `@vN`, or `@<40 hex> # vN` (R2.7); a SHA with
+// no `# vN` comment has no readable major and gives NaN.
+const refMajor = (ref, rest) => {
+	if (/^[0-9a-f]{40}$/.test(ref)) {
+		return Number(/^\s*#\s*v(\d+)/.exec(rest)?.[1]);
+	}
+	return Number(/^v(\d+)/.exec(ref)?.[1]);
+};
+
+test("refMajor reads @vN, and a SHA's trailing # vN comment (R2.7)", () => {
+	const sha = "a".repeat(40);
+	assert.equal(refMajor("v5", ""), 5);
+	assert.equal(refMajor(sha, " # v5"), 5);
+	assert.equal(refMajor(sha, " # v12.1"), 12);
+});
+
+test("refMajor gives no major for a SHA without a # vN comment (R2.7)", () => {
+	const sha = "a".repeat(40);
+	assert.ok(Number.isNaN(refMajor(sha, "")));
+	assert.ok(Number.isNaN(refMajor(sha, " # latest")));
+});
+
 test("every action in the workflows runs on Node 24", () => {
 	for (const { name, text } of workflows) {
-		for (const [, action, ref] of text.matchAll(/uses:\s*([\w.-]+\/[\w.-]+)@(\S+)/g)) {
+		for (const [, action, ref, rest] of text.matchAll(/uses:\s*([\w.-]+\/[\w.-]+)@(\S+)([^\n]*)/g)) {
 			const minimum = NODE24_ACTIONS[action];
 			assert.ok(minimum, `${name}: ${action} is not in NODE24_ACTIONS; check its runtime and add it`);
-			const major = Number(/^v(\d+)/.exec(ref)?.[1]);
-			assert.ok(major >= minimum, `${name}: ${action}@${ref} predates Node 24; use v${minimum} or later`);
+			const major = refMajor(ref, rest);
+			assert.ok(major >= minimum, `${name}: ${action}@${ref}${rest} predates Node 24 or has no readable major (a SHA needs a trailing "# vN"); use v${minimum} or later`);
 		}
 	}
 });

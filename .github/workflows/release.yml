@@ -1,0 +1,83 @@
+name: release
+
+# Spec 0012 (R2): every push to main publishes the tag v<version> at the
+# pushed commit and a GitHub release whose notes are the version's CHANGELOG
+# section, then redeploys the site. The pull request that merged carried the
+# version and the CHANGELOG (ci.yml's version job), so the owner's merge is
+# the approval of the release.
+#
+# No workflow_dispatch: a rerun of the push run is how a failed release is
+# retried, and R2.3 makes that safe.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled half-way.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # R2.6: only pushes to main of this repository, never a fork or a PR.
+    if: >-
+      github.repository == 'leandroaps/aria-orchestrator' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # R2.7: nothing else. actions: write is for `gh workflow run site.yml`.
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      # R2.11: the token is not left in .git/config.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .nvmrc
+
+      # R2.4: R1.1, R1.3 and R1.4 on the pushed commit; on a failure the job
+      # stops here and nothing is created.
+      - id: info
+        run: node .github/scripts/release-version.mjs publish-info "$RUNNER_TEMP/notes.md"
+
+      # R2.9, R2.10: look the tag up on the remote. ls-remote exits 0 when the
+      # tag exists, 2 when it does not, anything else on an error.
+      - id: tag
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+        run: |
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "exists=true" >> "$GITHUB_OUTPUT"; echo "Tag v$VERSION exists: nothing to release (R2.3)." ;;
+            2) echo "exists=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::git ls-remote failed with exit $code; releasing nothing (R2.10)."; exit 1 ;;
+          esac
+
+      # R2.1, R2.2: tag at the pushed commit, notes from the CHANGELOG, Latest.
+      - if: steps.tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.info.outputs.version }}
+        run: >-
+          gh release create "v$VERSION"
+          --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA"
+          --title "v$VERSION"
+          --notes-file "$RUNNER_TEMP/notes.md"
+          --latest
+
+      # R2.5: a release made with GITHUB_TOKEN does not fire site.yml's
+      # release trigger; workflow_dispatch is the exception GitHub allows.
+      - if: steps.tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main

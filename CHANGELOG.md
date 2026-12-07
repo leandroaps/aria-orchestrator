@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.2.4 — 2026-12-07
+
+Ships spec 0012.
+
+- Spec 0012: every merge on `main` ships a release. A script reads the
+  version and a workflow tags and publishes it; a pull request check
+  refuses a version that was not bumped.
+- The orchestrate skill's close-out bumps the version and writes the
+  CHANGELOG section where the project's `CLAUDE.md` or `AGENTS.md` requires
+  a release on every merge.
+- The README status line no longer names a version.
+- A change under `.github/` now requires the `security` review (impact
+  rule `ci-cd`), and the release job keeps no token in `.git/config`.
+
 ## 0.2.3 — 2026-12-07
 
 Ships specs 0009 and 0011. A plan that would deadlock on its own red tests

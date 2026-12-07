@@ -67,6 +67,14 @@
         "agents/**",
         "skills/**"
       ]
+    },
+    {
+      "agent": "security",
+      "requirement": "required",
+      "rule": "ci-cd",
+      "match": [
+        ".github/**"
+      ]
     }
   ],
   "specs": {
