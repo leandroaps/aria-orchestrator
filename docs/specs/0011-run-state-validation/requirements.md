@@ -1,7 +1,7 @@
 # Requirements: re-validate the carried list and every tree id read from run state
 
 **Spec ID:** 0011
-**Status:** Draft
+**Status:** Implemented (run 20261207T114029Z-88efb4, commit e495485); every R#.# verified by npm test (517/517). R1.8's variant "task absent from the source plan.json" is not tested separately (editing plan.json voids its digest and trips R1.2); the node_digest-mismatch variant is. Final security review: no blocker; F2 (CHANGELOG wording) and I1 (comment drift) fixed by the Lead after close; F1 Low (the re-check does not tie the carried entry to a completion recorded in the source run) open in issue #80
 
 ## 1. Summary
 

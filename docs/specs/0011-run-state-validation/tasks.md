@@ -1,9 +1,9 @@
 # Tasks: re-validate the carried list and every tree id read from run state
 
 **Spec ID:** 0011
-**Status:** Draft
+**Status:** Implemented (run 20261207T114029Z-88efb4, commit e495485); every R#.# verified by npm test (517/517). R1.8's variant "task absent from the source plan.json" is not tested separately (editing plan.json voids its digest and trips R1.2); the node_digest-mismatch variant is. Final security review: no blocker; F2 (CHANGELOG wording) and I1 (comment drift) fixed by the Lead after close; F1 Low (the re-check does not tie the carried entry to a completion recorded in the source run) open in issue #80
 
-- [ ] **T1** Write the failing tests for the carried list and the tree-id sinks (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R3.5
+- [x] **T1** Write the failing tests for the carried list and the tree-id sinks (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R3.5
 
   As in `design.md` §5. Every repository, run and approval is built in an
   `mkdtemp` directory; no test resolves this repository's common dir. Each
@@ -23,7 +23,7 @@
     - node --check test/run-evidence.test.mjs
   ```
 
-- [ ] **T2** CHANGELOG entries (`content`) → R1.1, R2.6, R3.3
+- [x] **T2** CHANGELOG entries (`content`) → R1.1, R2.6, R3.3
 
   Under Unreleased, Security: the carried list is re-validated after
   `create` (#72, SEC-0009-F2/F3); tree ids from run state never reach git as
@@ -40,7 +40,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T3** Validate the carried list and the tree ids (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R3.5
+- [x] **T3** Validate the carried list and the tree ids (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R3.5
 
   As in `design.md` §1 and §2.
 
@@ -70,8 +70,8 @@
 
 ## Done criteria
 
-- [ ] Every R#.# verified by `npm test`.
-- [ ] `security` reviewed the plan before dispatch and the change before
+- [x] Every R#.# verified by `npm test`.
+- [x] `security` reviewed the plan before dispatch and the change before
   done (impact rule `plugin-guard-code`).
-- [ ] `Status:` updated in the three files (by the Lead at close-out).
+- [x] `Status:` updated in the three files (by the Lead at close-out).
 - [ ] The draft pull request marked ready for review.
