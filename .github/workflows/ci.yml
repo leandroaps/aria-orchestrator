@@ -18,6 +18,26 @@ jobs:
           node-version-file: .nvmrc
       - run: npm test
 
+  # Spec 0012 (R1): a pull request must carry a new, consistent version and
+  # its CHANGELOG section, so that its merge can be released. The base SHA
+  # reaches the script through env, never through ${{ }} in run (R2.8).
+  version:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - run: node .github/scripts/release-version.mjs check --base "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
   site:
     runs-on: ubuntu-latest
     defaults:
