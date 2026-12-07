@@ -42,14 +42,39 @@
     - node --check test/token-usage.test.mjs
   ```
 
+- [ ] **T4** Narrow the parser-text assertion of the R1.6 test (`test`) → R1.6, R3.5
+
+  Added after run 20261207T142334Z-b0ca38 was blocked (owner's decision,
+  2026-12-07). In `test/token-usage.test.mjs`, the test "R1.6 R3.5 non-JSON
+  lines are skipped…" asserts `!/Unexpected|position|JSON/i` on the
+  warnings, while the R2.4 test requires the warnings to name
+  `agent-a2.meta.json` and `wf3.json`; every `.json` name matches `/JSON/i`,
+  so no implementation passes both. Assert only on text Node's JSON parser
+  produces (e.g. `/Unexpected token|Unexpected end|in JSON at position|is
+  not valid JSON/`), keeping R3.5's intent. Change nothing else. Red run:
+  the test fails against the previous T2 attempt kept in
+  `.aria/patches/0013-T2-*`; after T4 the same file is consistent.
+
+  ```yaml task-meta
+  id: T4
+  depends_on: [T1]
+  allowed_paths:
+    - test/token-usage.test.mjs
+  verification:
+    - node --check test/token-usage.test.mjs
+  ```
+
 - [ ] **T2** Implement `lib/token-usage.mjs` and `aria usage` (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R3.6
 
   As in `design.md` §1 and §2. Make T1's tests green without editing them;
   a test that looks wrong goes back to `test`. No dependency, no network.
+  A previous attempt (31 of 32 tests green before T4) is kept in
+  `.aria/patches/0013-T2-bin-aria.patch` and
+  `.aria/patches/0013-T2-token-usage.mjs`; start from it.
 
   ```yaml task-meta
   id: T2
-  depends_on: [T1]
+  depends_on: [T1, T4]
   allowed_paths:
     - lib/token-usage.mjs
     - bin/aria.mjs
