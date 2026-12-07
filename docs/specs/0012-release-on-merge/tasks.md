@@ -49,6 +49,26 @@
     - node bin/aria.mjs validate contracts
   ```
 
+- [ ] **T3** Accept SHA-pinned actions in the Node 24 check (`test`) → R2.7
+
+  Added after approval (owner's decision, 2026-12-07): the release job pins
+  its actions by commit SHA (`design.md` §1), and
+  `test/node-version.test.mjs` ("every action in the workflows runs on
+  Node 24") reads the major only from an `@vN` ref, so it fails on
+  `release.yml`. Make it also accept `uses: <action>@<40 hex> # vN`, reading
+  the major from the trailing comment, and fail on a SHA with no `# vN`
+  comment. `@vN` refs keep working. Red run: the current test fails on
+  `release.yml` at commit 4914b37.
+
+  ```yaml task-meta
+  id: T3
+  depends_on: [T1]
+  allowed_paths:
+    - test/node-version.test.mjs
+  verification:
+    - node --test test/node-version.test.mjs
+  ```
+
 The script and the two workflows (`.github/scripts/release-version.mjs`,
 `.github/workflows/ci.yml`, `.github/workflows/release.yml`; R1.1 to R1.8,
 R2.1 to R2.11), the root `CLAUDE.md` (R3.4) and the `ci-cd` impact rule in
