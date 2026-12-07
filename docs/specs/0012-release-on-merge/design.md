@@ -23,7 +23,8 @@ One small Node script holds every rule, and two workflow jobs call it:
     `checkRelease({ version, packageVersion, baseVersion, changelog, tagExists })`
     returning the list of failed rules.
 - `ci.yml` gains a `version` job on `pull_request` only: checkout with
-  `fetch-depth: 0`, `git fetch --tags`, then
+  `fetch-depth: 0` (all history and tags) and `persist-credentials: false`,
+  then
   `node .github/scripts/release-version.mjs check --base "$BASE_SHA"` with
   `BASE_SHA: ${{ github.event.pull_request.base.sha }}` in `env` (R1.8, R2.8).
   Making it required is a branch-protection setting the owner switches on.
