@@ -3,7 +3,7 @@
 **Spec ID:** 0013
 **Status:** Draft
 
-- [ ] **T1** Write the failing tests of `aria usage` (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R3.6
+- [ ] **T1** Write the failing tests of `aria usage` (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R3.6, R3.7
 
   As in `design.md` §5. Fixture logs under `test/fixtures/token-usage/`
   are small, hand-written, and shaped like the real ones described in
@@ -11,13 +11,24 @@
   `attributionSkill`, one message spread over three lines, a copy of a
   message in a second session file, a line on another branch, a non-JSON
   line, a direct subagent and a workflow agent with their `.meta.json`
-  and workflow file, and one agent with no `.meta.json`. Message content
-  carries the marker `SECRET-CONTENT-MARKER`, which R3.5 asserts appears
-  nowhere in the output or in `usage.json`. The CLI cases run with
-  `--sessions-dir` pointing at a copy of the fixtures in an `mkdtemp`
-  directory and an explicit `cwd` in an `mkdtemp` repository (built with
-  `test/helpers/workspace.mjs`) whose run manifest names the fixture
-  branch; nothing reads the real `~/.claude`. Import the module as
+  and workflow file, one agent with no `.meta.json`, a symbolic link to a
+  log (R1.9), and a workflow name holding `|` and a control character
+  (R3.7).
+
+  R3.5 (SEC-0013-P2): the marker `SECRET-CONTENT-MARKER` is in message
+  content, in the non-JSON line, in the line with a malformed usage (R1.5)
+  and in a broken `.meta.json`; each success and failure case asserts it
+  is absent from stdout, stderr and `usage.json`.
+
+  No real logs (SEC-0013-P3, P6): never open `~/.claude` or
+  `$CLAUDE_CONFIG_DIR`; take the format only from `requirements.md` §5 and
+  `design.md` §2. Fixtures hold no `/Users/` or home path and no real
+  session id. The CLI cases run with `--sessions-dir` pointing at a copy of
+  the fixtures in an `mkdtemp` directory, an explicit `cwd` in an `mkdtemp`
+  repository (built with `test/helpers/workspace.mjs`) whose run manifest
+  names the fixture branch, and an env whose `HOME` and
+  `CLAUDE_CONFIG_DIR` are `mkdtemp` directories. The default directory is
+  tested only through `sessionsDir(root, env)` with an injected env. Import the module as
   `lib/token-usage.mjs` with the functions of `design.md` §1. Record the
   red run in the handoff.
 
@@ -70,9 +81,15 @@
 - T1: the red run fails because `lib/token-usage.mjs` does not exist, not
   for another reason; no test reads `~/.claude` or `$CLAUDE_CONFIG_DIR`
   of the machine.
+- T1: fixtures contain no `/Users/` path, no session id that exists in
+  the real sessions directory and no prose other than the synthetic
+  marker (SEC-0013-P3).
 - T2: `lib/token-usage.mjs` imports only `node:` modules and makes no
   network call; the only file it writes is `usage.json` in the run
-  directory.
+  directory. The `bin/aria.mjs` diff is limited to the `usage` command,
+  its `COMMANDS` entry, the help text and its import (SEC-0013-P5).
+- T3: the `skills/orchestrate/SKILL.md` diff is limited to step 12
+  (SEC-0013-P5).
 
 ## Manual/external verification
 

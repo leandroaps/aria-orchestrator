@@ -56,6 +56,7 @@ the repository root's absolute path with every character other than
 - **R1.6** IF a line is not valid JSON, THEN the command SHALL skip it and report the number of skipped lines per file.
 - **R1.7** IF the sessions directory does not exist, or no line matches R1.2, THEN the command SHALL exit 1 with a message naming the directory and the branch, and write no `usage.json`.
 - **R1.8** IF `<run-id>` names no run, THEN the command SHALL exit 1 and write nothing.
+- **R1.9** The command SHALL NOT follow a symbolic link while listing or reading log, `.meta.json` or workflow files.
 
 ### R2. As the owner, I want each token attributed to the skill, agent or workflow that spent it, so that I can see which part costs the most
 
@@ -71,8 +72,9 @@ the repository root's absolute path with every character other than
 - **R3.2** The `Total` row SHALL equal the sum of the rows in every column.
 - **R3.3** WHERE `--json` is given, the command SHALL print the same rows and totals as JSON instead of the table.
 - **R3.4** WHEN the command succeeds, it SHALL write the rows, the totals, the branch, the run id, the session ids read and the skipped-line counts to `.aria/runs/<run-id>/usage.json`, replacing an earlier one.
-- **R3.5** The table, the JSON and `usage.json` SHALL contain no text taken from a message's content: only token counts, attribution names, session ids, file names, the branch and the run id.
+- **R3.5** Nothing the command writes (stdout, stderr, every warning and error, and `usage.json`) SHALL contain text taken from a log line, a `.meta.json` or a workflow file other than token counts, attribution names, session ids, file names, line numbers, the branch and the run id; in particular no parser error message and no part of a malformed line.
 - **R3.6** `aria --help` SHALL list `usage <run-id>` with `--sessions-dir` and `--json`.
+- **R3.7** Before an attribution name is printed, its control characters SHALL be escaped, and in the Markdown table `|` and line breaks in it SHALL be escaped, so that a name cannot break the table or the terminal.
 
 ### R4. As the Lead, I want the close-out to add the table to the pull request
 

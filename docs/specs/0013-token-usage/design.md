@@ -15,10 +15,11 @@ the logic is testable without the real `~/.claude`:
   the directory) and the agent files (`<session>/subagents/**/agent-*.jsonl`),
   each with its kind (`main`, `agent`, `workflow`) and, for agents, the path
   of its `.meta.json` and, for workflow agents, of
-  `<session>/workflows/<wf-id>.json` (R1.1). Symbolic links are not
-  followed.
+  `<session>/workflows/<wf-id>.json` (R1.1). Entries are listed with
+  `lstat`; a symbolic link is skipped, never followed (R1.9).
 - `collectUsage(files, { branch })`: reads each file line by line,
-  `JSON.parse` per line (a failure adds to the file's skipped count, R1.6),
+  `JSON.parse` per line (a failure adds to the file's skipped count, R1.6;
+  the parser's message, which quotes the input, is discarded, R3.5),
   keeps only `type === "assistant"` with `gitBranch === branch` (R1.2), and
   a `Set` of `message.id` across all files (R1.3). For a kept line it reads
   only `message.id`, `message.usage`'s four fields (R1.4, R1.5),
@@ -26,8 +27,13 @@ the logic is testable without the real `~/.claude`:
   after, so no content leaves the function (R3.5). Attribution (R2.1–R2.4)
   is resolved once per file. Returns `{ rows, totals, sessions, skipped,
   warnings }`, or throws a `UsageFormatError` with file and line (R1.5).
+  Every warning and error message is built only from a file name, a line
+  number and a fixed text: never from `error.message` of a parse, nor
+  from the line (R3.5).
 - `renderTable(result)`: the Markdown table of R3.1 and R3.2; numbers with
-  thousands separators, the `Total` row last.
+  thousands separators, the `Total` row last. Names pass through
+  `escapeControl` (`lib/terminal-text.mjs`, as `retro` does), then `|` and
+  line breaks are escaped (R3.7).
 
 `bin/aria.mjs` gains `usage <run-id>` (`--sessions-dir`, `--json`), next to
 `retro <run-id>`: it reads the run's manifest with the run-state helpers
@@ -90,6 +96,11 @@ measured: the command only needs its manifest and the logs.
   only the named fields into its result, outputs nothing else (R3.5, tested
   with a fixture whose content holds a marker string), and calls no
   network.
+- **Known risk, outside this spec (SEC-0013-P7):** the tool guard does
+  not keep subagents from running `run plan` (which rewrites run state;
+  seen in specs 0012 and 0013) or `usage` (which writes `usage.json`).
+  Approval still needs the owner's click and no gate reads `usage.json`;
+  making both lead-only is left to a later engine spec.
 - **Risk: large logs.** Files are read line by line; the `Set` of message
   ids is the only state that grows with the log.
 
@@ -97,6 +108,6 @@ measured: the command only needs its manifest and the logs.
 
 | R | How | Green means |
 |---|---|---|
-| R1.1–R1.8, R2.1–R2.5, R3.1–R3.5 | `test/token-usage.test.mjs`: the module on fixture logs under `test/fixtures/token-usage/`, and the CLI with `--sessions-dir` against a run created in an `mkdtemp` repository | the counts equal the hand-summed fixture values; each failure case exits 1 with its file and line; the marker string from message content appears in no output and not in `usage.json` |
+| R1.1–R1.9, R2.1–R2.5, R3.1–R3.5, R3.7 | `test/token-usage.test.mjs`: the module on fixture logs under `test/fixtures/token-usage/`, and the CLI with `--sessions-dir` against a run created in an `mkdtemp` repository | the counts equal the hand-summed fixture values; each failure case exits 1 with its file and line; the marker string from message content appears in no output and not in `usage.json` |
 | R3.6 | same file: `aria --help` | lists `usage <run-id>` |
 | R4.1 | `node bin/aria.mjs validate contracts` + reading the diff | step 12 names `aria usage` after `aria run close` |
