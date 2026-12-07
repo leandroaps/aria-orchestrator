@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Security
+
+- The carried list a run read from its state is re-validated after
+  `aria run create --carry`: `run plan` and `run record-approval` refuse a
+  malformed or unbacked entry, and readiness and `run close` count such a
+  task as pending (#72, SEC-0009-F2, SEC-0009-F3).
+- Tree ids read from run state are checked before they reach git, so they
+  never pass as options (#70, item 4).
+
 ### Added
 
 - `aria validate graph` and `aria run create` refuse a plan whose

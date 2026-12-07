@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	realpathSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -336,4 +347,65 @@ test("safeRelative refuses paths outside the root", (t) => {
 	assert.equal(safeRelative(root, "src/lib/a.ts"), "src/lib/a.ts");
 	assert.throws(() => safeRelative(root, "../x"), /outside the root/);
 	assert.throws(() => safeRelative(root, "/etc/passwd"), /outside the root/);
+});
+
+// --- Spec 0011, R3: a tree id from run state never reaches git as an option --------
+
+function badTreeIds(sink) {
+	return [`--output=${sink}`, "abc", "A".repeat(40), "g".repeat(40), `${"a".repeat(40)}f`, "", undefined, 123];
+}
+
+function scratchSink(t) {
+	const scratch = realpathSync(mkdtempSync(join(tmpdir(), "aria-tree-")));
+	t.after(() => rmSync(scratch, { recursive: true, force: true }));
+	return join(scratch, "leak.txt");
+}
+
+test("R3.1 (0011): pathsChangedSince and treeDelta throw on a tree that is not a full hex id, and git never writes", (t) => {
+	const root = workspace(t);
+	const sink = scratchSink(t);
+	const from = snapshotTree(root);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	const to = snapshotTree(root);
+	assert.notEqual(from, to);
+	const paths = ["src/lib/new.txt"];
+	for (const bad of badTreeIds(sink)) {
+		const label = String(bad);
+		assert.throws(() => pathsChangedSince(root, bad, to, paths), /invalid tree id/, `accepted: ${label}`);
+		assert.throws(() => pathsChangedSince(root, from, bad, paths), /invalid tree id/, `current: ${label}`);
+		assert.throws(() => treeDelta(root, bad, to), /invalid tree id/, `from: ${label}`);
+		assert.throws(() => treeDelta(root, from, bad), /invalid tree id/, `to: ${label}`);
+		assert.equal(existsSync(sink), false, `${label} wrote ${sink}`);
+	}
+});
+
+test("R3.1 (0011): the tree check runs before the early return of pathsChangedSince", (t) => {
+	const root = workspace(t);
+	const sink = scratchSink(t);
+	const tree = snapshotTree(root);
+	const bad = `--output=${sink}`;
+	// An empty path list and two equal trees both used to return before any check.
+	assert.throws(() => pathsChangedSince(root, bad, tree, []), /invalid tree id/);
+	assert.throws(() => pathsChangedSince(root, tree, bad, []), /invalid tree id/);
+	assert.throws(() => pathsChangedSince(root, bad, bad, ["src/lib/old.txt"]), /invalid tree id/);
+	assert.equal(existsSync(sink), false);
+	// Valid ids keep the early return.
+	assert.deepEqual(pathsChangedSince(root, tree, tree, ["src/lib/old.txt"]), []);
+	assert.deepEqual(pathsChangedSince(root, tree, tree, []), []);
+});
+
+test("R3.2 (0011): every git diff of run-evidence.mjs that takes a tree puts --end-of-options before it", () => {
+	const source = readFileSync(new URL("../lib/run-evidence.mjs", import.meta.url), "utf8");
+	for (const name of ["treeDelta", "pathsChangedSince"]) {
+		assert.ok(source.includes(`export function ${name}(`), `${name} is exported`);
+	}
+	const trees = /\b(?:fromTree|toTree|acceptedTree|currentTree)\b/;
+	const diffs = [...source.matchAll(/\[\s*"diff",[\s\S]*?\]/g)].map((match) => match[0]);
+	const withTrees = diffs.filter((argv) => trees.test(argv));
+	assert.ok(withTrees.length >= 2, "treeDelta and pathsChangedSince each call git diff with trees");
+	for (const argv of withTrees) {
+		const marker = argv.indexOf('"--end-of-options"');
+		assert.ok(marker >= 0, `no --end-of-options in ${argv}`);
+		assert.ok(marker < argv.search(trees), `--end-of-options must precede the trees in ${argv}`);
+	}
 });
