@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Security
+
+- `aria run create --carry` re-validates the carried list read from run
+  state after `create`, so a tampered entry is refused instead of trusted
+  (#72, SEC-0009-F2, SEC-0009-F3).
+- Tree ids read from run state are checked before they reach git, so they
+  never pass as options (#70, item 4).
+
 ### Added
 
 - `aria validate graph` and `aria run create` refuse a plan whose

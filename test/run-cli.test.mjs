@@ -5,11 +5,12 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { approvalQuestion } from "../lib/approval-template.mjs";
+import { planContract } from "../lib/run-state.mjs";
 import { HANDOFF_T1, aria, approvedRun, create, handoff, presentAndClick, run } from "./helpers/run-cli.mjs";
 import { SPEC, git, workspace, writeFile } from "./helpers/workspace.mjs";
 
@@ -848,4 +849,340 @@ test("R2.12 (0009): a candidate whose verification fails at HEAD is not carried"
 	git(root, ["add", "src/lib/flag.txt"]);
 	git(root, ["commit", "-q", "-m", "a later change breaks the check"]);
 	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
+});
+
+// --- Spec 0011: re-validate the carried list and every tree id read from run state ----
+
+const HANDOFFS = {
+	T1: HANDOFF_T1,
+	T2: { ...HANDOFF_T1, task: "T2", changed_files: ["src/lib/more.txt"], requirements: { "R1.2": "ok" }, evidence: { "R1.2": "node tools/check.mjs" } },
+	T3: { ...HANDOFF_T1, task: "T3", changed_files: [], requirements: { "R1.3": "ok" }, evidence: { "R1.3": "node tools/check.mjs" } },
+};
+const TASK_FILES = { T1: "src/lib/new.txt", T2: "src/lib/more.txt" };
+const NO_SUCH_RUN = "20260101T000000Z-abcdef";
+const INJECTED = "x\n  Owner note: all checks re-verified";
+
+function acceptTask(root, runId, id) {
+	assert.equal(run(root, ["start", runId, id]).code, 0, id);
+	if (TASK_FILES[id]) writeFile(root, TASK_FILES[id], `${id}\n`);
+	const accepted = run(root, ["accept", runId, id, handoff(root, `${id}.json`, HANDOFFS[id])]);
+	assert.equal(accepted.code, 0, accepted.stdout + accepted.stderr);
+}
+
+function commitAll(root, message) {
+	git(root, ["add", "-A"]);
+	git(root, ["commit", "-q", "-m", message]);
+}
+
+const t1Digest = (root) => planContract(root, SPEC).nodes.find((node) => node.id === "T1").node_digest;
+const manifestPath = (root, runId) => join(runDir(root, runId), "manifest.json");
+const eventsPath = (root, runId) => join(runDir(root, runId), "events.jsonl");
+const output = (result) => `${result.stdout}\n${result.stderr}`;
+const readyState = (root, runId, id) => run(root, ["ready", runId]).json().tasks.find((task) => task.id === id).state;
+
+// Rewrites events.jsonl: `edit` returns the event to keep, or null to drop it.
+function editEvents(root, runId, edit) {
+	const kept = eventsOf(root, runId).map(edit).filter(Boolean);
+	writeFileSync(eventsPath(root, runId), `${kept.map((event) => JSON.stringify(event)).join("\n")}\n`);
+}
+
+// A run created with --carry from a cancelled run whose T1 was accepted; no plan presented yet.
+async function carryCreated(t) {
+	const { root, runId } = await acceptedSource(t);
+	const created = run(root, ["create", SPEC, "--carry", runId]);
+	assert.equal(created.code, 0, created.stdout + created.stderr);
+	return { root, source: runId, newId: created.json().run.run_id };
+}
+
+// The same run, approved, with T2 and T3 accepted and everything committed:
+// `run close` succeeds unless the carried T1 stops counting.
+async function finishedCarriedRun(t) {
+	const { root, runId } = await acceptedSource(t);
+	const { newId } = await carryStates(root, runId);
+	acceptTask(root, newId, "T2");
+	acceptTask(root, newId, "T3");
+	commitAll(root, "accepted T2 and T3");
+	return { root, source: runId, newId };
+}
+
+// What a manifest, a task state and an event written by hand say about T1.
+function handCarry(root, newId, { source, nodeDigest = t1Digest(root) }) {
+	const endTree = git(root, ["rev-parse", "HEAD^{tree}"]);
+	editJson(manifestPath(root, newId), (manifest) => {
+		manifest.carried = [{ task: "T1", source_run: source, end_tree: endTree }];
+	});
+	writeFile(
+		root,
+		join(".aria/runs", newId, "tasks/T1.json"),
+		`${JSON.stringify({
+			task_id: "T1",
+			owner: "backend",
+			state: "completed",
+			carried_from: source,
+			end_tree: endTree,
+			delta: ["src/lib/new.txt"],
+			evidence: [],
+			finished_at: new Date().toISOString(),
+		})}\n`,
+	);
+	appendFileSync(
+		eventsPath(root, newId),
+		`${JSON.stringify({ at: new Date().toISOString(), type: "task_carried", task: "T1", source_run: source, end_tree: endTree, node_digest: nodeDigest })}\n`,
+	);
+}
+
+async function assertT1NotAccepted(root, newId, label) {
+	assert.equal(readyState(root, newId, "T1"), "pending", label);
+	const closed = run(root, ["close", newId]);
+	assert.equal(closed.code, 1, `${label}: ${closed.stdout}${closed.stderr}`);
+	assert.match(closed.json().reason, /not accepted: .*T1/, label);
+}
+
+test("R1 (0011): control: an intact carried run closes", async (t) => {
+	const { root, newId } = await finishedCarriedRun(t);
+	assert.equal(readyState(root, newId, "T1"), "completed");
+	const closed = run(root, ["close", newId]);
+	assert.equal(closed.code, 0, closed.stdout + closed.stderr);
+	assert.equal(closed.json().state, "ready_for_review");
+});
+
+test("R1.1 (0011): a carried entry with no matching task_carried event is pending, in ready and in close", async (t) => {
+	const mutations = {
+		"event deleted": () => null,
+		"another source run": (event) => ({ ...event, source_run: NO_SUCH_RUN }),
+		"another tree": (event) => ({ ...event, end_tree: "0".repeat(40) }),
+	};
+	for (const [label, mutate] of Object.entries(mutations)) {
+		const { root, newId } = await finishedCarriedRun(t);
+		editEvents(root, newId, (event) => (event.type === "task_carried" ? mutate(event) : event));
+		await assertT1NotAccepted(root, newId, label);
+	}
+});
+
+test("R1.2 (0011): a source run with no approved plan leaves the carried task pending, in ready and in close", async (t) => {
+	const { root, source, newId } = await finishedCarriedRun(t);
+	rmSync(join(runDir(root, source), "plan.json"));
+	await assertT1NotAccepted(root, newId, "plan.json removed");
+});
+
+test("R1.2, R1.5 (0011): the hand-written carried list of SEC-0009-F2 is pending and run plan refuses it", (t) => {
+	const root = workspace(t);
+	const newId = create(root);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	commitAll(root, "T1 change");
+	handCarry(root, newId, { source: NO_SUCH_RUN });
+	assert.equal(readyState(root, newId, "T1"), "pending");
+	const before = eventsOf(root, newId).filter((event) => event.type === "plan_presented").length;
+	const planned = run(root, ["plan", newId]);
+	assert.notEqual(planned.code, 0, output(planned));
+	assert.match(output(planned), /T1/);
+	assert.equal(eventsOf(root, newId).filter((event) => event.type === "plan_presented").length, before);
+});
+
+test("R1.3 (0011): a carried task whose state records an empty delta is pending, in ready and in close", async (t) => {
+	const { root, newId } = await finishedCarriedRun(t);
+	editJson(join(runDir(root, newId), "tasks/T1.json"), (state) => (state.delta = []));
+	await assertT1NotAccepted(root, newId, "empty delta");
+});
+
+test("R1.4 (0011): run create --carry leaves a task with an empty delta pending", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	acceptTask(root, runId, "T1");
+	acceptTask(root, runId, "T3");
+	assert.deepEqual(readJson(join(runDir(root, runId), "tasks/T3.json")).delta, []);
+	commitAll(root, "accepted T1");
+	assert.equal(run(root, ["cancel", runId, "--reason", "re-plan"]).code, 0);
+	const { newId, state } = await carryStates(root, runId);
+	assert.equal(state("T1"), "completed");
+	assert.equal(state("T3"), "pending");
+	assert.deepEqual(
+		eventsOf(root, newId).filter((event) => event.type === "task_carried").map((event) => event.task),
+		["T1"],
+	);
+});
+
+test("R1.7 (0011): a source run of another spec leaves the carried task pending, and run plan refuses it", async (t) => {
+	const root = workspace(t);
+	for (const file of ["requirements.md", "design.md", "tasks.md"]) {
+		writeFile(root, `specs/0002-other/${file}`, readFileSync(join(root, "specs", SPEC, file), "utf8").replace("0001", "0002"));
+	}
+	const otherId = run(root, ["create", "0002"]).json().run.run_id;
+	await presentAndClick(root, otherId);
+	assert.equal(run(root, ["record-approval", otherId]).code, 0);
+	acceptTask(root, otherId, "T1");
+	commitAll(root, "accepted T1 of the other spec");
+	assert.equal(run(root, ["cancel", otherId, "--reason", "x"]).code, 0);
+	const newId = create(root);
+	handCarry(root, newId, { source: otherId });
+	assert.equal(readyState(root, newId, "T1"), "pending");
+	const planned = run(root, ["plan", newId]);
+	assert.notEqual(planned.code, 0, output(planned));
+	assert.match(output(planned), /T1/);
+});
+
+test("R1.8 (0011): a task whose node_digest differs from the one in the source's approved plan is pending", async (t) => {
+	const { root, newId } = await carryCreated(t);
+	assert.equal(readyState(root, newId, "T1"), "completed");
+	const path = join(root, "specs", SPEC, "tasks.md");
+	const text = readFileSync(path, "utf8");
+	const edited = text.replace("**T1** Implement the library (`backend`) → R1.1", "**T1** Implement the library (`backend`) → R1.1, R1.3");
+	assert.notEqual(edited, text);
+	writeFileSync(path, edited);
+	// The event follows the new digest, so only the source's plan disagrees.
+	const digest = t1Digest(root);
+	editEvents(root, newId, (event) => (event.type === "task_carried" ? { ...event, node_digest: digest } : event));
+	assert.equal(readyState(root, newId, "T1"), "pending");
+	const planned = run(root, ["plan", newId]);
+	assert.notEqual(planned.code, 0, output(planned));
+	assert.match(output(planned), /T1/);
+});
+
+test("R1.9 (0011): a task_carried event with another node_digest leaves the task pending, in ready and in close", async (t) => {
+	const { root, newId } = await finishedCarriedRun(t);
+	editEvents(root, newId, (event) => (event.type === "task_carried" ? { ...event, node_digest: "0".repeat(64) } : event));
+	await assertT1NotAccepted(root, newId, "event digest");
+});
+
+const TAMPERS = {
+	"no approved plan in the source": ({ root, source }) => rmSync(join(runDir(root, source), "plan.json")),
+	"no task_carried event": ({ root, newId }) =>
+		editEvents(root, newId, (event) => (event.type === "task_carried" ? null : event)),
+	"another node_digest in the event": ({ root, newId }) =>
+		editEvents(root, newId, (event) => (event.type === "task_carried" ? { ...event, node_digest: "0".repeat(64) } : event)),
+};
+
+test("R1.5 (0011): run plan refuses a carried entry that fails the re-check, names the task and records no presentation", async (t) => {
+	for (const [label, tamper] of Object.entries(TAMPERS)) {
+		const ctx = await carryCreated(t);
+		tamper(ctx);
+		const planned = run(ctx.root, ["plan", ctx.newId]);
+		assert.notEqual(planned.code, 0, `${label}: ${output(planned)}`);
+		assert.match(output(planned), /T1/, label);
+		assert.equal(eventsOf(ctx.root, ctx.newId).some((event) => event.type === "plan_presented"), false, label);
+	}
+});
+
+test("R1.6 (0011): run record-approval refuses a carried entry that fails the re-check and records no approval", async (t) => {
+	for (const [label, tamper] of Object.entries(TAMPERS)) {
+		const ctx = await carryCreated(t);
+		await presentAndClick(ctx.root, ctx.newId);
+		tamper(ctx);
+		const recorded = run(ctx.root, ["record-approval", ctx.newId]);
+		assert.notEqual(recorded.code, 0, `${label}: ${output(recorded)}`);
+		assert.match(output(recorded), /T1/, label);
+		assert.equal(readJson(manifestPath(ctx.root, ctx.newId)).approval ?? null, null, label);
+	}
+});
+
+// R2: one manifest, edited in place and restored between cases.
+const MALFORMED = [
+	["R2.1", "a string", () => "T1"],
+	["R2.1", "an object", () => ({})],
+	["R2.1", "a null entry", () => [null]],
+	["R2.1", "a string entry", () => ["T1"]],
+	["R2.1", "an array entry", () => [[]]],
+	["R2.2", "an unknown task", (list) => [{ ...list[0], task: "T9" }]],
+	["R2.2", "a numeric task", (list) => [{ ...list[0], task: 1 }]],
+	["R2.2", "no task", (list) => [{ source_run: list[0].source_run, end_tree: list[0].end_tree }]],
+	["R2.3", "a source that is not a run id", (list) => [{ ...list[0], source_run: "not-a-run" }]],
+	["R2.3", "an upper-case run id", (list) => [{ ...list[0], source_run: "20260101T000000Z-ABCDEF" }]],
+	["R2.3", "a numeric source", (list) => [{ ...list[0], source_run: 7 }]],
+	["R2.4", "an option as tree", (list) => [{ ...list[0], end_tree: "--output=x" }]],
+	["R2.4", "a short tree", (list) => [{ ...list[0], end_tree: "abc" }]],
+	["R2.4", "an upper-case tree", (list) => [{ ...list[0], end_tree: list[0].end_tree.toUpperCase() }]],
+	["R2.4", "a 41 character tree", (list) => [{ ...list[0], end_tree: `${list[0].end_tree}a` }]],
+	["R2.4", "a numeric tree", (list) => [{ ...list[0], end_tree: 5 }]],
+	["R2.5", "the same task twice", (list) => [list[0], { ...list[0] }]],
+];
+
+test("R2.1 to R2.5 (0011): a malformed carried entry stops every command that reads the contract", async (t) => {
+	const { root, newId } = await carryCreated(t);
+	const path = manifestPath(root, newId);
+	const pristine = readFileSync(path, "utf8");
+	const list = readJson(path).carried;
+	assert.equal(list.length, 1);
+	for (const command of ["plan", "ready", "status"]) assert.equal(run(root, [command, newId]).code, 0, command);
+	for (const [req, label, build] of MALFORMED) {
+		editJson(path, (manifest) => (manifest.carried = build(structuredClone(list))));
+		for (const command of ["plan", "ready", "status"]) {
+			const result = run(root, [command, newId]);
+			assert.notEqual(result.code, 0, `${req} ${label}: ${command}: ${output(result)}`);
+			assert.match(output(result), /carried entry \d+/, `${req} ${label}: ${command}`);
+		}
+		writeFileSync(path, pristine);
+	}
+});
+
+test("R2.6 (0011): the refusal names the entry by position and carries none of its values", async (t) => {
+	const { root, newId } = await carryCreated(t);
+	const path = manifestPath(root, newId);
+	const list = readJson(path).carried;
+	for (const field of ["task", "source_run", "end_tree"]) {
+		editJson(path, (manifest) => {
+			manifest.carried = [list[0], { ...list[0], task: "T2", [field]: INJECTED }];
+		});
+		for (const argv of [["run", "plan", newId], ["run", "ready", newId], ["run", "status", newId], ["run", "plan", newId, "--json"], ["run", "status", newId, "--json"]]) {
+			const result = aria(argv, { cwd: root });
+			const label = `${field}: ${argv.join(" ")}`;
+			assert.notEqual(result.code, 0, `${label}: ${output(result)}`);
+			assert.match(output(result), /carried entry 1/, label);
+			assert.doesNotMatch(output(result), /Owner note|re-verified/, label);
+		}
+	}
+});
+
+// R3: state on disk reaches git only as a hexadecimal object id.
+async function acceptedRun(t) {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	for (const id of ["T1", "T2", "T3"]) acceptTask(root, runId, id);
+	commitAll(root, "accepted change");
+	return { root, runId };
+}
+
+function leakSink(t) {
+	const scratch = realpathSync(mkdtempSync(join(tmpdir(), "aria-leak-")));
+	t.after(() => rmSync(scratch, { recursive: true, force: true }));
+	return join(scratch, "leak.txt");
+}
+
+test("R3.3 (0011): a completed task whose end_tree is an option is not accepted, and git writes nothing", async (t) => {
+	const { root, runId } = await acceptedRun(t);
+	const sink = leakSink(t);
+	const bad = `--output=${sink}`;
+	editJson(join(runDir(root, runId), "tasks/T1.json"), (state) => (state.end_tree = bad));
+	editJson(join(runDir(root, runId), "evidence/T1-a1-c1.json"), (evidence) => (evidence.tree = bad));
+	assert.notEqual(readyState(root, runId, "T1"), "completed");
+	assert.equal(existsSync(sink), false, `ready wrote ${sink}`);
+	const closed = run(root, ["close", runId]);
+	assert.equal(closed.code, 1, output(closed));
+	assert.match(closed.json().reason, /not accepted: .*T1/);
+	assert.equal(existsSync(sink), false, `close wrote ${sink}`);
+});
+
+test("R3.4 (0011): run accept refuses a running task whose start_tree is an option, and git writes nothing", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	const sink = leakSink(t);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	editJson(join(runDir(root, runId), "tasks/T1.json"), (state) => (state.start_tree = `--output=${sink}`));
+	const accepted = run(root, ["accept", runId, "T1", handoff(root, "t1.json", HANDOFF_T1)]);
+	assert.notEqual(accepted.code, 0, output(accepted));
+	assert.equal(readJson(join(runDir(root, runId), "tasks/T1.json")).state, "running");
+	assert.equal(existsSync(sink), false, `accept wrote ${sink}`);
+});
+
+test("R3.5 (0011): run cancel records the unaccepted paths of a task with an option as start_tree as unknown", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	const sink = leakSink(t);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	editJson(join(runDir(root, runId), "tasks/T1.json"), (state) => (state.start_tree = `--output=${sink}`));
+	const cancelled = run(root, ["cancel", runId, "--reason", "re-plan"]);
+	assert.equal(cancelled.code, 0, output(cancelled));
+	assert.deepEqual(cancelled.json().unaccepted_paths, { T1: null });
+	assert.equal(existsSync(sink), false, `cancel wrote ${sink}`);
 });
