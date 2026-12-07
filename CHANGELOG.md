@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Spec 0013: `aria usage <run-id>` reports the tokens a run used. The
+  orchestrate close-out adds the table to the pull request description
+  under `Token usage`.
+
 ## 0.2.4 — 2026-12-07
 
 Ships spec 0012.
