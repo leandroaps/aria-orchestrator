@@ -1,7 +1,7 @@
 # Requirements: release on every merge to main
 
 **Spec ID:** 0012
-**Status:** Draft
+**Status:** Implemented (T1–T3, the Lead's `.github`, `CLAUDE.md` and `ci-cd` rule, 0.2.4 bump); R1.8 pending the owner's required-check setting; R2.1–R2.3 and R2.5 observable only after merge
 
 ## 1. Summary
 
