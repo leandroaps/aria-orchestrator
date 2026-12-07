@@ -236,7 +236,14 @@ not accepted or a file of the accepted change is not committed; files in no
 task's change do not count. Never cancel a run that is `ready_for_review`.
 
 Update `Status:` in the spec's three files to what actually exists, never
-optimistic; list any requirement left unverified, with the reason. Mark the
+optimistic; list any requirement left unverified, with the reason.
+
+Where the project's `CLAUDE.md` or `AGENTS.md` requires a release on every
+merge, bump the version and write the CHANGELOG section as that file
+describes, before marking the pull request ready. Without such a rule, leave
+versions and the CHANGELOG alone.
+
+Mark the
 draft pull request opened in step 5 **ready for review**; never open a new
 one. Merge and deploy stay outside this skill even with the plan approved.
 
