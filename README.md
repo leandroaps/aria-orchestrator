@@ -126,6 +126,10 @@ defect with its attempts and findings, tasks accepted after a retry and
 tasks left unfinished. It is read-only; `/aria-orchestrator:retro` reasons
 over it.
 
+`aria usage <run-id>` prints the tokens a run used, by agent and task, read
+from the session logs on this machine. The orchestrate skill adds its table
+to the pull request description after `aria run close`.
+
 `aria run <command>` drives one orchestration run of a spec. Its state lives
 in `.aria/runs/<run-id>/`; locks and approval events live in the git common
 dir, so every worktree sees them.
