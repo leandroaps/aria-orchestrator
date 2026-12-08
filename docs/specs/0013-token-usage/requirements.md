@@ -1,7 +1,7 @@
 # Requirements: token usage per run
 
 **Spec ID:** 0013
-**Status:** Draft
+**Status:** Implemented (R1.9 covers linked files, not a linked `<session>/workflows` directory: SEC-0013-F1, left for a follow-up)
 
 ## 1. Summary
 

@@ -1,9 +1,9 @@
 # Tasks: token usage per run
 
 **Spec ID:** 0013
-**Status:** Draft
+**Status:** Implemented (R1.9 covers linked files, not a linked `<session>/workflows` directory: SEC-0013-F1, left for a follow-up)
 
-- [ ] **T1** Write the failing tests of `aria usage` (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R3.6, R3.7
+- [x] **T1** Write the failing tests of `aria usage` (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R1.9, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R3.6, R3.7; landed in `test/token-usage.test.mjs`, fixtures (1695ddb)
 
   As in `design.md` §5. Fixture logs under `test/fixtures/token-usage/`
   are small, hand-written, and shaped like the real ones described in
@@ -42,7 +42,7 @@
     - node --check test/token-usage.test.mjs
   ```
 
-- [ ] **T4** Narrow the parser-text assertion of the R1.6 test (`test`) → R1.6, R3.5
+- [x] **T4** Narrow the parser-text assertion of the R1.6 test (`test`) → R1.6, R3.5; landed in `test/token-usage.test.mjs` (b74ae1d)
 
   Added after run 20261207T142334Z-b0ca38 was blocked (owner's decision,
   2026-12-07). In `test/token-usage.test.mjs`, the test "R1.6 R3.5 non-JSON
@@ -64,7 +64,7 @@
     - node --check test/token-usage.test.mjs
   ```
 
-- [ ] **T2** Implement `lib/token-usage.mjs` and `aria usage` (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R3.6
+- [x] **T2** Implement `lib/token-usage.mjs` and `aria usage` (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7, R1.8, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5, R3.6; landed in `lib/token-usage.mjs`, `bin/aria.mjs` (b74ae1d)
 
   As in `design.md` §1 and §2. Make T1's tests green without editing them;
   a test that looks wrong goes back to `test`. No dependency, no network.
@@ -83,7 +83,7 @@
     - npm test
   ```
 
-- [ ] **T3** Close-out step, README and CHANGELOG (`content`) → R4.1
+- [x] **T3** Close-out step, README and CHANGELOG (`content`) → R4.1; landed in SKILL step 12, README, CHANGELOG (1695ddb)
 
   `skills/orchestrate/SKILL.md` step 12: after `aria run close`, run
   `aria usage <run-id>` and add its table to the pull request description
@@ -123,10 +123,10 @@
 
 ## Done criteria
 
-- [ ] `npm test` green.
-- [ ] Every R#.# verified by `npm test`, or by the manual check above.
-- [ ] `security` reviewed the plan before dispatch and the change before
+- [x] `npm test` green (580 tests, run 20261208T181716Z-cd5052).
+- [x] Every R#.# verified by `npm test`, or by the manual check above (R4.1: table in PR #84).
+- [x] `security` reviewed the plan before dispatch and the change before
   done (`lib/**`, `bin/**`, `skills/**`; reads the owner's session logs).
-- [ ] After `aria run close`: version bumped and CHANGELOG section written
+- [x] After `aria run close`: version bumped and CHANGELOG section written
   (`CLAUDE.md`), `Status:` updated in the three files.
 - [ ] The draft pull request marked ready for review.

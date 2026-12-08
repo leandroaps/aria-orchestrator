@@ -1,7 +1,7 @@
 # Design: token usage per run
 
 **Spec ID:** 0013
-**Status:** Draft
+**Status:** Implemented (R1.9 covers linked files, not a linked `<session>/workflows` directory: SEC-0013-F1, left for a follow-up)
 
 ## 1. Approach
 
@@ -101,6 +101,14 @@ measured: the command only needs its manifest and the logs.
   seen in specs 0012 and 0013) or `usage` (which writes `usage.json`).
   Approval still needs the owner's click and no gate reads `usage.json`;
   making both lead-only is left to a later engine spec.
+- **Known risks found in the final review (Low, left for a follow-up):**
+  SEC-0013-F1: a symbolic link on the `<session>/workflows` directory
+  itself is followed, so a `workflowName` from outside the sessions
+  directory can reach the table (needs write access to `~/.claude`).
+  SEC-0013-F2: names are escaped for the table, not for GitHub Markdown
+  (`@login`, links, images); the Lead reads the table before pasting it.
+  SEC-0013-F3: the Skipped lines and Warnings lists name session files of
+  any branch; the Lead leaves them out of the pull request.
 - **Risk: large logs.** Files are read line by line; the `Set` of message
   ids is the only state that grows with the log.
 
