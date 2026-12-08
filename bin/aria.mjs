@@ -6,7 +6,7 @@
 // command or spec, missing argument, unreadable input).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { RUN_ID_PATTERN, scrubGitLocationEnv } from "../lib/approval-registry.mjs";
@@ -35,6 +35,7 @@ import {
 	observeCommand,
 } from "../lib/run-controller.mjs";
 import { retroJson, retroReport, retroText } from "../lib/retro.mjs";
+import { collectUsage, logFiles, renderTable, sessionsDir } from "../lib/token-usage.mjs";
 import { renderRunStatus } from "../lib/experience/run-status.mjs";
 import { manualGate } from "../lib/push-gate.mjs";
 import { escapeControl, jsonText } from "../lib/terminal-text.mjs";
@@ -42,7 +43,14 @@ import { REQUIRED_WORKFLOWS, workflowProblems } from "../lib/workflow-check.mjs"
 import { contractFindings } from "../lib/contracts.mjs";
 import { createTheme, detectTerminal } from "../lib/experience/terminal.mjs";
 import { compareHandoffToDelta, hardenedGit, snapshotTree, treeDelta } from "../lib/run-evidence.mjs";
-import { DEFECT_CATEGORIES, LOCK_KEY_PATTERN, deadlockProblems } from "../lib/run-state.mjs";
+import {
+	DEFECT_CATEGORIES,
+	LOCK_KEY_PATTERN,
+	deadlockProblems,
+	readManifest,
+	runPath,
+	writeJsonAtomic,
+} from "../lib/run-state.mjs";
 import {
 	graphFindings,
 	handoffOwnershipFindings,
@@ -87,6 +95,12 @@ Status:
 Retro:
   retro <run-id>                        What a closed run recorded: defects,
                                         retries, unfinished tasks (read-only)
+
+Usage:
+  usage <run-id>                        Tokens the run's branch spent, per skill,
+                                        agent and workflow (writes usage.json)
+           [--sessions-dir <dir>]       ...from this sessions directory
+           [--json]                     ...as JSON instead of a table
 
 Run commands (one orchestration run of a spec):
   run create <spec>                     Create a run from the spec's plan
@@ -706,6 +720,48 @@ function retro(ctx, [runId]) {
 	return 0;
 }
 
+// Reads the owner's session logs for the run's branch; writes only the run's
+// usage.json, and only after every file was read (spec 0013).
+function usage(ctx, [runId]) {
+	let result;
+	let saved;
+	try {
+		const manifest = readManifest(ctx.root, runId);
+		const dir = ctx.options["sessions-dir"]
+			? resolve(ctx.cwd, ctx.options["sessions-dir"])
+			: sessionsDir(ctx.root, process.env);
+		const where = `sessions directory ${escapeControl(dir)}, branch ${escapeControl(manifest.branch)}`;
+		if (!isDirectory(dir)) throw new Error(`no ${where}`);
+		result = collectUsage(logFiles(dir), { branch: manifest.branch });
+		if (result.totals.messages === 0) throw new Error(`no assistant message in the ${where}`);
+		saved = {
+			run_id: runId,
+			branch: manifest.branch,
+			generated_at: new Date().toISOString(),
+			rows: result.rows,
+			totals: result.totals,
+			sessions: result.sessions,
+			skipped_lines: result.skipped,
+			warnings: result.warnings,
+		};
+		writeJsonAtomic(join(runPath(ctx.root, runId), "usage.json"), saved);
+	} catch (error) {
+		ctx.out.stderr(`aria usage: ${escapeControl(error.message)}`);
+		return 1;
+	}
+	if (ctx.json) ctx.out.stdout(jsonText(saved));
+	else ctx.out.stdout(renderTable(result));
+	return 0;
+}
+
+function isDirectory(path) {
+	try {
+		return statSync(path).isDirectory();
+	} catch {
+		return false;
+	}
+}
+
 // `args`: positional names, `?` marks an optional one. `options`: the
 // command-specific flags it accepts.
 const COMMANDS = {
@@ -722,6 +778,7 @@ const COMMANDS = {
 	init: { run: init, args: [], options: ["dry-run", "from"] },
 	status: { run: status, args: ["run-id?"], options: ["verbose", "debug"] },
 	retro: { run: retro, args: ["run-id"] },
+	usage: { run: usage, args: ["run-id"], options: ["sessions-dir"] },
 	"run create": { run: runCreate, args: ["spec"], options: ["carry"] },
 	"run plan": { run: runPlan, args: ["run-id"] },
 	"run status": { run: runStatus, args: ["run-id"] },
@@ -764,6 +821,7 @@ const OPTIONS = {
 	checks: { type: "string" },
 	from: { type: "string" },
 	"dry-run": { type: "boolean" },
+	"sessions-dir": { type: "string" },
 };
 
 // Identifiers that become paths or lock names are checked before any use.

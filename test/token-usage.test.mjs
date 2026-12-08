@@ -288,7 +288,7 @@ test("R1.6 R3.5 non-JSON lines are skipped and counted per file, without the par
 	assert.ok(json.includes(SESSION_A), "the skipped count names the file");
 	assert.ok(/\b1\b/.test(json));
 	assertNoMarker("skipped", json);
-	assert.ok(!/Unexpected|position|JSON/i.test(JSON.stringify(result.warnings)));
+	assert.ok(!/Unexpected token|Unexpected end|in JSON at position|is not valid JSON/.test(JSON.stringify(result.warnings)));
 });
 
 test("R1.9 collectUsage never follows a symbolic link (log, meta or workflow file)", (t) => {
