@@ -129,4 +129,4 @@
   done (`lib/**`, `bin/**`, `skills/**`; reads the owner's session logs).
 - [x] After `aria run close`: version bumped and CHANGELOG section written
   (`CLAUDE.md`), `Status:` updated in the three files.
-- [ ] The draft pull request marked ready for review.
+- [x] The draft pull request marked ready for review (PR #84).
