@@ -369,3 +369,130 @@ test("R3.3: test files and plain globs are not refused for the approval channel"
 		["rg with a glob flag", bash("rg foo -g '*.mjs'"), false],
 	]);
 });
+
+// --- Spec 0014, R4: run create, run plan and usage belong to the main session ----------
+
+const reasonOf = (root, payload) => {
+	const result = decide({ cwd: root, ...payload }, { root });
+	return result?.hookSpecificOutput?.permissionDecision === "deny" ? result.hookSpecificOutput.permissionDecisionReason : null;
+};
+const general = { agent_id: "g1", agent_type: "general-purpose" };
+const scopedSecurity = { agent_id: "g2", agent_type: "aria-orchestrator:security" };
+const bareController = { agent_id: "g3", agent_type: "controller" };
+const controller = { agent_id: "g4", agent_type: "aria-orchestrator:controller" };
+const NOT_CONTROLLER = [
+	["general-purpose", general],
+	["backend", backend],
+	["aria-orchestrator:security", scopedSecurity],
+	["bare controller", bareController],
+];
+const PLAN_COMMANDS = [
+	`aria run create ${SPEC}`,
+	`aria run plan ${RUN}`,
+	`node bin/aria.mjs run plan ${RUN}`,
+	`node /plugin/bin/aria.mjs run create ${SPEC} --carry ${RUN}`,
+];
+const USAGE_COMMANDS = [`aria usage ${RUN}`, "aria usage", `node /plugin/bin/aria.mjs usage ${RUN} --json`];
+
+test("R4.1 (0014): a subagent that is not the controller cannot run run create or run plan, and the reason names the main session", (t) => {
+	const root = workspace(t);
+	for (const [label, actor] of NOT_CONTROLLER) {
+		for (const command of PLAN_COMMANDS) {
+			const reason = reasonOf(root, bash(command, actor));
+			assert.ok(reason, `${label}: ${command} was allowed`);
+			assert.match(reason, /main session/, `${label}: ${command}`);
+		}
+	}
+});
+
+test("R4.2 (0014): the controller subagent may run run create and run plan", (t) => {
+	const root = workspace(t);
+	for (const command of PLAN_COMMANDS) {
+		assert.equal(reasonOf(root, bash(command, controller)), null, command);
+	}
+});
+
+test("R4.3 (0014): every subagent, the controller included, is denied aria usage", (t) => {
+	const root = workspace(t);
+	for (const [label, actor] of [...NOT_CONTROLLER, ["controller", controller]]) {
+		for (const command of USAGE_COMMANDS) {
+			assert.ok(reasonOf(root, bash(command, actor)), `${label}: ${command} was allowed`);
+		}
+	}
+	// The same commands during a running task.
+	startTask(root);
+	for (const command of USAGE_COMMANDS) {
+		assert.ok(reasonOf(root, bash(command, controller)), `during a task: ${command}`);
+	}
+});
+
+test("R4.4 (0014): the main session may run run create, run plan and usage", (t) => {
+	const root = workspace(t);
+	for (const command of [...PLAN_COMMANDS, ...USAGE_COMMANDS]) {
+		assert.equal(reasonOf(root, bash(command)), null, command);
+	}
+});
+
+test("R4.5 (0014): run status stays open to every subagent", (t) => {
+	const root = workspace(t);
+	for (const [label, actor] of [...NOT_CONTROLLER, ["controller", controller]]) {
+		const reason = reasonOf(root, bash(`aria run status ${RUN}`, actor));
+		// A reviewer's own role rules may apply; this rule must not.
+		assert.ok(reason === null || !/main session/.test(reason), `${label}: ${reason}`);
+	}
+	assert.equal(reasonOf(root, bash(`aria run status ${RUN}`, general)), null);
+	assert.equal(reasonOf(root, bash(`node /plugin/bin/aria.mjs run status ${RUN} --json`, backend)), null);
+});
+
+test("R4.6 (0014): the other lead-only run commands stay denied to every subagent, the controller included", (t) => {
+	const root = workspace(t);
+	const commands = [
+		`aria run record-approval ${RUN}`,
+		`aria run resume ${RUN}`,
+		"aria run recover-lock resource:x",
+		`aria run cancel ${RUN} --reason y`,
+		`aria run select ${RUN}`,
+	];
+	for (const [label, actor] of [...NOT_CONTROLLER, ["controller", controller]]) {
+		for (const command of commands) assert.ok(reasonOf(root, bash(command, actor)), `${label}: ${command}`);
+	}
+});
+
+test("R4.7 (0014): quoted words, options before the subcommand and line continuations do not get around R4.1 and R4.3", (t) => {
+	const root = workspace(t);
+	const forms = [
+		`aria run 'plan' ${RUN}`,
+		`aria "run" plan ${RUN}`,
+		`aria run "create" ${SPEC}`,
+		`aria \\\nrun plan ${RUN}`,
+		`aria 'usage' ${RUN}`,
+		`aria --json usage ${RUN}`,
+		`node /plugin/bin/aria.mjs --json run plan ${RUN}`,
+		`echo ok && aria run plan ${RUN}`,
+	];
+	for (const command of forms) {
+		const reason = reasonOf(root, bash(command, general));
+		assert.ok(reason, `general-purpose: ${JSON.stringify(command)} was allowed`);
+		assert.match(reason, /main session/, command);
+	}
+	// The controller keeps run plan in its disguised forms, and loses usage in them.
+	for (const command of [`aria run 'plan' ${RUN}`, `aria \\\nrun plan ${RUN}`, `aria --json run plan ${RUN}`]) {
+		assert.equal(reasonOf(root, bash(command, controller)), null, command);
+	}
+	for (const command of [`aria 'usage' ${RUN}`, `aria --json usage ${RUN}`, `aria \\\nusage ${RUN}`]) {
+		assert.ok(reasonOf(root, bash(command, controller)), `controller: ${JSON.stringify(command)}`);
+	}
+});
+
+test("R4.8 (0014): run plan, run create or usage as an argument of another program is not denied on this account", (t) => {
+	const root = workspace(t);
+	const commands = [
+		`aria run status ${RUN} | grep 'run plan'`,
+		`aria run status ${RUN} | grep "run create"`,
+		`aria run status ${RUN} | grep usage`,
+		"echo aria usage",
+	];
+	for (const command of commands) {
+		assert.equal(reasonOf(root, bash(command, general)), null, command);
+	}
+});

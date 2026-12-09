@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed: `run create --carry` no longer loses accepted tasks when `run plan`
+  runs again after an approval. The approved plan is kept apart from the
+  presented one, and `--carry` lists each task it did not carry with a
+  reason (#88).
+- Security: a carried entry must match a completion the source run recorded
+  (#80). `run create` and `run plan` are refused to subagents other than the
+  `aria-plan` controller, and `aria usage` to every subagent (#89, #70 item
+  3).
+
 ## 0.2.5 — 2026-12-08
 
 Ships spec 0013.

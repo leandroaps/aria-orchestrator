@@ -518,7 +518,30 @@ export function prCommandProblem(command) {
 // subagent that cancelled its own run would keep its change out of `accept`.
 const LEAD_ONLY_RUN = /\b(aria|aria\.mjs)\b[^\n]*\brun\s+(record-approval|resume|recover-lock|cancel|select)\b/;
 
-function subagentRunStateProblem(root, cwd, tool, input, path) {
+const CONTROLLER_TYPE = "aria-orchestrator:controller";
+
+// The aria subcommands a command line runs (R4.7, R4.8): heredoc bodies
+// dropped, line continuations joined, one list per segment whose program is
+// `aria`, `aria.mjs` or `node aria.mjs`. A word that is only an argument of
+// another program (`grep 'run plan'`) is not a subcommand.
+function ariaSubcommands(fullCommand) {
+	const command = withoutHeredocBodies(fullCommand).replace(/\\\r?\n/g, " ");
+	const found = [];
+	for (const segment of command.split(/\|\||&&|;|\||\n/)) {
+		const tokens = shellTokens(segment.trim());
+		let index = 0;
+		if (tokens[0] === "node" || tokens[0] === "nodejs") {
+			index = tokens.findIndex((token, at) => at > 0 && !token.startsWith("-"));
+			if (index < 0) continue;
+		}
+		const program = (tokens[index] ?? "").split("/").at(-1);
+		if (program !== "aria" && program !== "aria.mjs") continue;
+		found.push(tokens.slice(index + 1).filter((token) => !token.startsWith("-")));
+	}
+	return found;
+}
+
+function subagentRunStateProblem(root, cwd, tool, input, path, agentType) {
 	if (WRITE_TOOLS.includes(tool)) {
 		return path !== null && RUN_STATE.test(path) ? `${path}: run state is not written by a subagent` : null;
 	}
@@ -526,6 +549,12 @@ function subagentRunStateProblem(root, cwd, tool, input, path) {
 	const command = String(input.command ?? "");
 	if (LEAD_ONLY_RUN.test(command)) {
 		return "run record-approval, resume, recover-lock, cancel and select belong to the main session";
+	}
+	for (const words of ariaSubcommands(command)) {
+		if (words[0] === "usage") return "aria usage belongs to the main session";
+		if (words[0] === "run" && (words[1] === "create" || words[1] === "plan") && agentType !== CONTROLLER_TYPE) {
+			return "run create and run plan belong to the main session (and the plan controller)";
+		}
 	}
 	for (const target of bashWriteTargets(command)) {
 		const resolved = canonicalPath(root, cwd, target);
@@ -566,7 +595,7 @@ export function decide(payload, { root }) {
 		if (tool === "Bash" && opaqueNodeInvocation(command)) {
 			return deny("node with inline code (-e, --input-type, stdin) is not allowed to a subagent");
 		}
-		const problem = subagentRunStateProblem(root, cwd, tool, input, path);
+		const problem = subagentRunStateProblem(root, cwd, tool, input, path, payload.agent_type);
 		if (problem) return deny(problem);
 	}
 
