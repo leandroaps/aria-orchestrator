@@ -63,15 +63,21 @@ In `hooks/tool-guard.mjs`, `subagentRunStateProblem` gains the payload, or
 the actor's raw `agent_type`, as an argument:
 
 - `LEAD_ONLY_RUN` stays as it is (R4.6).
-- New `PLAN_RUN = /\b(aria|aria\.mjs)\b[^\n]*\brun\s+(create|plan)\b/`.
-  It is denied unless `payload.agent_type === "aria-orchestrator:controller"`
-  (R4.1, R4.2). The comparison uses the raw type, not `actorOf`, so a
-  bare `controller` type from another source does not pass.
-- New `USAGE = /\b(aria|aria\.mjs)\s+usage\b/`, denied for every subagent
-  (R4.3). It requires `usage` as the word right after `aria`/`aria.mjs`, so
-  `aria --help`, a `grep usage` or a path containing `usage` are not caught.
-  Options placed before the subcommand (`aria --json usage`) are not caught
-  either; §4 records this.
+- A new function, `ariaSubcommand(command)`, reads the command the way the
+  guard's other readers do: heredoc bodies dropped (`withoutHeredocBodies`),
+  backslash-newline joined, split into segments on `||`, `&&`, `;`, `|` and
+  newline, each segment tokenised with `shellTokens` (which drops the
+  quotes, SEC-0014-P1). In a segment, the program is the first token, or the
+  first non-option token after `node`. If its base name is `aria` or
+  `aria.mjs`, the function returns the non-option tokens that follow it
+  (`["run", "plan", …]`, `["usage", …]`). A `run plan` that is only an
+  argument of another program (`grep 'run plan'`) is not a subcommand
+  (R4.7, R4.8).
+- `run create` and `run plan` are denied unless
+  `payload.agent_type === "aria-orchestrator:controller"` (R4.1, R4.2). The
+  comparison uses the raw type, not `actorOf`, so a bare `controller` type
+  from another source does not pass.
+- `usage` is denied for every subagent (R4.3).
 - `run status` matches none of the patterns (R4.5).
 - The lead path (`payload.agent_id` absent) never reaches this function
   (R4.4).
@@ -131,8 +137,9 @@ state.
 - **Alternative: key the approved plans by digest
   (`approved-plans/<digest>.json`).** Rejected. Only the approval the
   manifest records counts, so one file that is replaced with it is enough.
-- **Residual: obfuscated invocations** (variables, `eval`, `aria --json
-  usage`). The guard is textual, so a subagent can still get around it. The
+- **Residual: obfuscated invocations** (variables, `eval`, aliases,
+  command substitution). Quoting, options before the subcommand and line
+  continuations are covered by R4.7 (SEC-0014-P1). The guard is textual, so a subagent can still get around it. The
   effect is limited: for `run plan`, the approved plan is now safe (R1) and
   an approval still needs the owner's click; for `usage`, the output is a
   token table and `usage.json`, which no gate reads.
@@ -140,6 +147,16 @@ state.
   only one today is `aria-plan`'s controller step, which passes
   `agentType: "aria-orchestrator:controller"` (`workflows/aria-plan.js`). The
   R4.2 test pins the exemption for that exact type.
+- **Accepted: the controller exemption covers every controller step**
+  (SEC-0014-P2). The hook payload names the agent type, not the workflow
+  step, and `aria-execute` and `aria-review` also run their control steps
+  as `aria-orchestrator:controller`. If one of them ran `run plan` after the
+  plan changed, the run would drop back to `awaiting_approval`: a stall, not
+  an approval, because the owner's click is still required.
+- **R3 raises the bar; it does not authenticate** (SEC-0014-P6). The source
+  run's `events.jsonl` and task state are as hand-writable as the carried
+  list. R3 makes a forged entry need three consistent edits in two runs
+  instead of one; signing run state stays a non-goal.
 - **Risk: R3 breaks a legitimate carry.** R3.4 is tested on a run built by
   `run create --carry` itself.
 
@@ -152,10 +169,15 @@ state.
   that can be built in a temp repo; at least: no approved plan, task changed,
   not completed, verification red at HEAD), R3.1–R3.4 (a hand-added entry
   whose source never completed the task; another `end_tree`; a legitimate
-  carry passes; the refusal text has no entry value).
+  carry passes; the refusal text has no entry value). R1.5/R2.3 also with an
+  `approved-plan.json` that matches `approval.digest` under an approval whose
+  provenance is invalid: no approved plan (SEC-0014-P7).
 - `test/tool-guard.test.mjs`: R4.1–R4.6 with payloads for the lead, a
   `general-purpose` agent, `aria-orchestrator:security`, a bare `controller`
   and `aria-orchestrator:controller`, using both `aria …` and
-  `node bin/aria.mjs …` forms.
+  `node bin/aria.mjs …` forms, plus the R4.7 forms (`aria run 'plan' R`,
+  `aria "run" plan R`, `aria \` + newline + `run plan R`, `aria 'usage' R`,
+  `aria --json usage R`) and the R4.8 form
+  (`aria run status R | grep 'run plan'`).
 
 Every repository and run is built in an `mkdtemp` directory, as in spec 0011.

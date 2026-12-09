@@ -101,9 +101,9 @@ This spec makes four changes:
 - **R3.1** IF the source run's `events.jsonl` holds no `task_completed` and
   no `task_carried` event for the entry's task, THEN the re-check of the
   carried list (`carriedEntryProblem`) SHALL report the entry as not backed.
-- **R3.2** IF the source run's task state for the entry's task is missing, or
-  its `end_tree` differs from the entry's `end_tree`, THEN the re-check SHALL
-  report the entry as not backed.
+- **R3.2** IF the source run's task state for the entry's task is missing,
+  is not `completed`, or has an `end_tree` other than the entry's
+  `end_tree`, THEN the re-check SHALL report the entry as not backed.
 - **R3.3** WHEN the re-check reports an entry as not backed under R3.1 or
   R3.2, `run plan`, `run record-approval`, readiness and `run close` SHALL
   refuse as they do for the other problems of spec 0011 R1. The refusal
@@ -132,6 +132,14 @@ This spec makes four changes:
 - **R4.6** IF a subagent runs `aria run record-approval`, `resume`,
   `recover-lock`, `cancel` or `select`, THEN the tool guard SHALL keep
   denying it, the controller included, as it does today.
+- **R4.7** IF the command of R4.1 or R4.3 is written with quoted words
+  (`aria run 'plan'`, `aria "run" plan`, `aria 'usage'`), with options before
+  the subcommand (`aria --json usage`), or across a backslash line
+  continuation, THEN the tool guard SHALL deny it as in R4.1 or R4.3.
+- **R4.8** WHEN a subagent runs a command in which `run plan`, `run create`
+  or `usage` appears only as an argument of another program (for example
+  `aria run status <run-id> | grep 'run plan'`), the tool guard SHALL NOT
+  deny it on this account.
 
 ## 5. Constraints and assumptions
 

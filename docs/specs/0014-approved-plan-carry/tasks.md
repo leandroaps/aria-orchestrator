@@ -3,7 +3,7 @@
 **Spec ID:** 0014
 **Status:** Draft
 
-- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6
+- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R4.7, R4.8
 
   As in `design.md` §5. Every repository, run and approval is built in an
   `mkdtemp` directory; no test resolves this repository's common dir. The
@@ -46,7 +46,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T3** Approved plan, carry reasons, source completion and guard rules (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6
+- [ ] **T3** Approved plan, carry reasons, source completion and guard rules (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R4.7, R4.8
 
   As in `design.md` §1 and §2. Make T1's tests green without editing them;
   a test that looks wrong goes back to `test`.
@@ -68,6 +68,16 @@
 - T1: the red run fails on the missing `approved-plan.json`, `not_carried`,
   the R3 checks and the R4 guard rules, not for another reason; no other
   test turns red.
+- T1 (SEC-0014-P5): every repository root comes from an `mkdtemp`
+  directory (`test/helpers/`); no test calls `recordApproval`,
+  `appendApproval` or `resolveCommonDir` with this repository's root or
+  `process.cwd()`.
+- T2 (SEC-0014-P4): the `skills/orchestrate/SKILL.md` diff stays in the
+  `--carry` section and the step that runs `run create`/`run plan`; the
+  approval, `record-approval`, close-out and `usage` text is unchanged.
+- Every accept and the close (SEC-0014-P3): `aria run status <run-id>
+  --json` shows `plan_digest_current` equal to `plan_digest_recorded`; the
+  spec files are not edited before `aria run close`.
 - T3: the diff leaves `planContract`, `planDigest`, `CONTROL_FILES`,
   `approvalProvenanceProblems` and `verifyTask` unchanged (plan digests and
   existing approvals must not move).
