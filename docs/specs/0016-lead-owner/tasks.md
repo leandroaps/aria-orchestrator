@@ -1,0 +1,110 @@
+# Tasks: `lead` as a task owner
+
+**Spec ID:** 0016
+**Status:** Draft
+
+- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4, R5.1, R5.2
+
+  Write the tests in the files listed in `design.md` §5. Fixture specs
+  and configs are built at run time in an `mkdtemp` directory, as the
+  existing tests in those files do. R2.3 covers an overlap with a
+  positive pattern, and a `lead` path inside an agent's exclusion
+  (allowed). R2.4 covers each entry of the sensitive set and a bare
+  `**`. R1.4 fixes the digest of an agents-only fixture plan as a
+  constant computed on the current `main`, before T2.
+
+  R4.1 to R4.4 already hold once a `lead` run can exist. Their tests
+  create the run through the code path that T2 opens, so they fail
+  before T2 only on run creation. Say so in the handoff. Record the red
+  run in the handoff, listing the tests that pass before T2 and T3.
+
+  ```yaml task-meta
+  id: T1
+  depends_on: []
+  allowed_paths:
+    - test/validate.test.mjs
+    - test/run-state.test.mjs
+    - test/config.test.mjs
+    - test/config-schema.test.mjs
+    - test/tool-guard.test.mjs
+    - test/run-cli.test.mjs
+    - test/contracts.test.mjs
+  verification:
+    - node --check test/validate.test.mjs
+    - node --check test/run-state.test.mjs
+    - node --check test/config.test.mjs
+    - node --check test/config-schema.test.mjs
+    - node --check test/tool-guard.test.mjs
+    - node --check test/run-cli.test.mjs
+    - node --check test/contracts.test.mjs
+  ```
+
+- [ ] **T2** Skill wording for `lead` (`content`) → R5.1, R5.2
+
+  - `skills/spec/SKILL.md`, the `tasks.md` section: the owner bullet and
+    the `task-meta` bullet, as R5.1 says. Change nothing else in the
+    file.
+  - `skills/orchestrate/SKILL.md`, the steps 5–10 row of the table, as
+    R5.2 says. Change nothing else in the file.
+  - `CHANGELOG.md`: a `### Fixed` entry under `## Unreleased` naming #82.
+
+  ```yaml task-meta
+  id: T2
+  depends_on: [T1]
+  allowed_paths:
+    - skills/spec/SKILL.md
+    - skills/orchestrate/SKILL.md
+    - CHANGELOG.md
+  verification:
+    - node --test test/contracts.test.mjs
+    - node bin/aria.mjs validate contracts
+  ```
+
+- [ ] **T3** Accept `lead` in the graph and reserve the name (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4
+
+  As in `design.md` §1. Make T1's tests green without editing them. A
+  test that looks wrong goes back to `test`. Do not touch
+  `hooks/tool-guard.mjs`, `acceptCommand` or `workflows/`. R4 holds
+  without changing them.
+
+  ```yaml task-meta
+  id: T3
+  depends_on: [T1, T2]
+  allowed_paths:
+    - lib/execution-graph.mjs
+    - lib/validate.mjs
+    - lib/run-state.mjs
+    - lib/config.mjs
+    - schema/aria.config.schema.json
+  verification:
+    - node --test test/validate.test.mjs test/run-state.test.mjs test/config.test.mjs test/config-schema.test.mjs test/tool-guard.test.mjs test/run-cli.test.mjs
+    - npm test
+  ```
+
+## Lead checks before accepting
+
+- T1: run the new tests on T1's tree. The red run fails on assertions,
+  not on syntax or fixtures, and the R1.4 constant was computed before
+  any change to `lib/`.
+- T3: the diff leaves `hooks/`, `workflows/` and `acceptCommand`
+  untouched, and `planContract` adds `owner_problems` only when the
+  list is not empty.
+
+## Manual/external verification
+
+- R1.1 end to end, after release: in a scratch repo with the new
+  plugin, a spec with a `lead` task on `.github/**` passes
+  `aria validate graph`. The Lead does this after the plugin pin is
+  bumped (outside this run, which uses the pinned earlier plugin).
+
+## Done criteria
+
+- [ ] `npm test` green.
+- [ ] Every R#.# verified by `npm test`, or by the manual check above.
+- [ ] `security` reviewed the plan before dispatch and the change before
+  done (`lib/**`, `schema/**`, `skills/**`).
+- [ ] After `aria run close`: `aria usage` table in the pull request,
+  version bumped and CHANGELOG section written (`CLAUDE.md`), `Status:`
+  updated in the three files.
+- [ ] Issue #82 closed by the pull request.
+- [ ] The draft pull request marked ready for review.
