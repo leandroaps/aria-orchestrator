@@ -602,3 +602,56 @@ test("a lock held on another host is never recovered", (t) => {
 	assert.equal(result.recovered, false);
 	assert.match(result.reason, /another host/);
 });
+
+// --- Spec 0014, R1: the approved plan is kept apart from the presented one ---------------
+
+const approvedPlanPath = (root, runId) => join(runPath(root, runId), "approved-plan.json");
+
+// Changes T2's body, commits it and presents the plan again; returns the new digest.
+function replanWithAnotherBody(root, runId, text) {
+	const path = join(root, "specs", SPEC, "tasks.md");
+	writeFileSync(path, readFileSync(path, "utf8").replace("Body of task T2.", text));
+	git(root, ["commit", "-q", "-am", `replan: ${text}`]);
+	return presentPlan(root, runId).digest;
+}
+
+test("R1.1 (0014): recording an approval writes approved-plan.json, the contract whose digest is approval.digest", async (t) => {
+	const root = workspace(t);
+	const manifest = await approvedRun(root);
+	const stored = JSON.parse(readFileSync(approvedPlanPath(root, manifest.run_id), "utf8"));
+	assert.equal(planDigest(stored), manifest.approval.digest);
+	assert.deepEqual(stored, JSON.parse(readFileSync(join(runPath(root, manifest.run_id), "plan.json"), "utf8")));
+});
+
+test("R1.2 (0014): run plan after an approval leaves approved-plan.json byte for byte, whatever digest it presents", async (t) => {
+	const root = workspace(t);
+	const manifest = await approvedRun(root);
+	const before = readFileSync(approvedPlanPath(root, manifest.run_id));
+	// The same plan again, then another plan.
+	presentPlan(root, manifest.run_id);
+	assert.deepEqual(readFileSync(approvedPlanPath(root, manifest.run_id)), before);
+	const other = replanWithAnotherBody(root, manifest.run_id, "A different T2.");
+	assert.notEqual(other, manifest.approval.digest);
+	assert.deepEqual(readFileSync(approvedPlanPath(root, manifest.run_id)), before);
+	// plan.json follows the presentation; approved-plan.json does not.
+	assert.equal(planDigest(JSON.parse(readFileSync(join(runPath(root, manifest.run_id), "plan.json"), "utf8"))), other);
+});
+
+test("R1.6 (0014): a later approval of the same run replaces approved-plan.json with the newly approved plan", async (t) => {
+	const root = workspace(t);
+	const first = await approvedRun(root);
+	const runId = first.run_id;
+	const before = readFileSync(approvedPlanPath(root, runId), "utf8");
+	const digest = replanWithAnotherBody(root, runId, "A replanned T2.");
+	await sleep(5);
+	const event = await appendApproval(resolveCommonDir(root), {
+		approves: digest.slice(0, 12),
+		runId,
+		hookDigest: HOOK_DIGEST,
+	});
+	const second = record(root, runId, event.id);
+	assert.equal(second.approval.digest, digest);
+	const after = readFileSync(approvedPlanPath(root, runId), "utf8");
+	assert.notEqual(after, before);
+	assert.equal(planDigest(JSON.parse(after)), digest);
+});

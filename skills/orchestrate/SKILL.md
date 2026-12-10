@@ -98,6 +98,11 @@ aria run create <spec>
 aria run plan <run-id> --json
 ```
 
+Only the main session runs `run create` and `run plan`, with one exception:
+the plugin's `controller` agent, which runs every workflow control step
+(`aria-plan`, `aria-execute` and `aria-review`). The tool guard refuses both
+commands to every other subagent, and `aria usage` to every subagent.
+
 `run plan` returns `approval_prefix` (12 hex of the plan digest) and
 `approval_question`, the exact question in the config's locale. Show the
 plan in text, then call `AskUserQuestion` with `approval_question` **exactly
@@ -339,6 +344,12 @@ dropped:
 - `record-approval` still happens in the new run.
 - Review, security review and `run close` still apply, and `run close`
   re-checks each carried task against `HEAD`.
+
+`run create --carry` returns `not_carried`, a list of `{ task, reason }` with
+one entry for each task of the new plan that was not carried. Read it before
+replanning: `reason` says why the task will be dispatched again (for example
+`source run has no approved plan` or `verification fails at HEAD`). An empty
+`carried` list is never left unexplained.
 
 Never use `--carry` to skip an approval, a plan presentation or a review.
 If a carried task's files change after the run is created, it stops

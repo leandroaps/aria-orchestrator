@@ -2,14 +2,28 @@
 
 ## Unreleased
 
-## 0.2.6 — 2026-12-09
+## 0.2.7 — 2026-12-09
 
-### Security
+Ships spec 0015.
 
-- Spec 0015: `aria usage` no longer follows a linked `<session>/workflows`
+- Security: `aria usage` no longer follows a linked `<session>/workflows`
   directory (#85), prints names as code spans so GitHub does not render
   them as mentions or links (#86), and writes the Skipped lines and
   Warnings lists to stderr, leaving only the table on stdout (#87).
+
+## 0.2.6 — 2026-12-09
+
+Ships spec 0014.
+
+- Fixed: `run create --carry` no longer loses accepted tasks when `run plan`
+  runs again after an approval. The approved plan is kept apart from the
+  presented one, and `--carry` lists each task it did not carry with a
+  reason (#88).
+- Security: a carried entry must match a completion the source run recorded
+  (#80). `run create` and `run plan` are refused to subagents other than the
+  plugin's `controller` agent (every workflow control step), and `aria
+  usage` to every subagent, also behind options, redirections, quoting,
+  shell prefixes and wrappers, subshells or `sh -c` (#89, #70 item 3).
 
 ## 0.2.5 — 2026-12-08
 
