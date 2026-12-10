@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.6 — 2026-12-09
+
 ### Security
 
 - Spec 0015: `aria usage` no longer follows a linked `<session>/workflows`

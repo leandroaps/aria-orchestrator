@@ -1,7 +1,7 @@
 # Design: safe output for aria usage
 
 **Spec ID:** 0015
-**Status:** Draft
+**Status:** Implemented (run 20261210T020450Z-79f9bc, commits 5ec021c, 746462e; every R#.# verified by npm test, 599/599, and R2.1 by the manual check on PR #91). `tableName` now doubles backslashes before escaping control characters, not after (SEC-0015-F2, stricter). Accepted residual: the lstat/open race (design.md §4)
 
 ## 1. Approach
 

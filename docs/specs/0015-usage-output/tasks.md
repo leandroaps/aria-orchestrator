@@ -1,9 +1,9 @@
 # Tasks: safe output for aria usage
 
 **Spec ID:** 0015
-**Status:** Draft
+**Status:** Implemented (run 20261210T020450Z-79f9bc, commits 5ec021c, 746462e; every R#.# verified by npm test, 599/599, and R2.1 by the manual check on PR #91). `tableName` now doubles backslashes before escaping control characters, not after (SEC-0015-F2, stricter). Accepted residual: the lstat/open race (design.md §4)
 
-- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5
+- [x] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5; landed in `test/token-usage.test.mjs` (5ec021c), red run 14 of 51 on assertions, checked by the Lead
 
   As in `design.md` §5, in `test/token-usage.test.mjs`, with the rules of
   spec 0013 T1: fixtures stay synthetic (no `/Users/` path, no real session
@@ -31,7 +31,7 @@
     - node --check test/token-usage.test.mjs
   ```
 
-- [ ] **T2** Linked directories, code spans, branch-only output (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5
+- [x] **T2** Linked directories, code spans, branch-only output (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R3.1, R3.2, R3.3, R3.4, R3.5; landed in `lib/token-usage.mjs`, `bin/aria.mjs` (746462e)
 
   As in `design.md` §1 and §2. Make T1's tests green without editing them;
   a test that looks wrong goes back to `test`. The `bin/aria.mjs` diff is
@@ -50,7 +50,7 @@
     - npm test
   ```
 
-- [ ] **T3** Close-out step, spec 0013 documents, CHANGELOG (`content`) → R4.1, R4.2, R4.3
+- [x] **T3** Close-out step, spec 0013 documents, CHANGELOG (`content`) → R4.1, R4.2, R4.3; landed in SKILL step 12, spec 0013 files, CHANGELOG (746462e)
 
   - `skills/orchestrate/SKILL.md` step 12: paste stdout of `aria usage`
     unchanged; what it writes to stderr stays out of the pull request.
@@ -106,12 +106,12 @@
 
 ## Done criteria
 
-- [ ] `npm test` green.
-- [ ] Every R#.# verified by `npm test`, or by the manual check above.
-- [ ] `security` reviewed the plan before dispatch and the change before
+- [x] `npm test` green (599 tests).
+- [x] Every R#.# verified by `npm test`, or by the manual check above (R2.1: table in PR #91).
+- [x] `security` reviewed the plan before dispatch and the change before
   done (`lib/**`, `bin/**`, `skills/**`).
-- [ ] After `aria run close`: `aria usage` table in the pull request,
+- [x] After `aria run close`: `aria usage` table in the pull request,
   version bumped and CHANGELOG section written (`CLAUDE.md`), `Status:`
   updated in the three files.
 - [ ] Issues #85, #86 and #87 closed by the pull request.
-- [ ] The draft pull request marked ready for review.
+- [x] The draft pull request marked ready for review (PR #91).
