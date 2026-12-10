@@ -9,8 +9,9 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rea
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { resolveCommonDir } from "../lib/approval-registry.mjs";
 import { approvalQuestion } from "../lib/approval-template.mjs";
-import { planContract } from "../lib/run-state.mjs";
+import { planContract, planDigest } from "../lib/run-state.mjs";
 import { HANDOFF_T1, aria, approvedRun, create, handoff, presentAndClick, run } from "./helpers/run-cli.mjs";
 import { SPEC, git, workspace, writeFile } from "./helpers/workspace.mjs";
 
@@ -630,6 +631,12 @@ const eventsOf = (root, runId) =>
 		.split("\n")
 		.filter(Boolean)
 		.map((line) => JSON.parse(line));
+// The plan files a source run keeps: what was presented last, and (spec 0014) what was approved.
+const sourcePlanFiles = (root, runId) =>
+	["plan.json", "approved-plan.json"].map((name) => join(runDir(root, runId), name)).filter((path) => existsSync(path));
+const removeSourcePlans = (root, runId) => {
+	for (const file of sourcePlanFiles(root, runId)) rmSync(file);
+};
 function runCount(root) {
 	return existsSync(join(root, ".aria/runs")) ? readdirSync(join(root, ".aria/runs")).length : 0;
 }
@@ -751,7 +758,7 @@ test("R2.5 (0009): run plan lists each carried task with its source run, and the
 
 test("R2.7 (0009): a source with no stored plan, or a plan edited after approval, carries nothing", async (t) => {
 	let { root, runId } = await acceptedSource(t);
-	rmSync(join(runDir(root, runId), "plan.json"), { force: true });
+	removeSourcePlans(root, runId);
 	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
 
 	({ root, runId } = await acceptedSource(t));
@@ -771,7 +778,7 @@ test("R2.7 (0009): a source with no stored plan, or a plan edited after approval
 			}
 		}
 	};
-	editJson(join(runDir(root, runId), "plan.json"), walk);
+	for (const file of sourcePlanFiles(root, runId)) editJson(file, walk);
 	assert.ok(touched > 0, "the stored plan carries node_digest or verification");
 	assert.equal((await carryStates(root, runId)).state("T1"), "pending");
 });
@@ -961,7 +968,7 @@ test("R1.1 (0011): a carried entry with no matching task_carried event is pendin
 
 test("R1.2 (0011): a source run with no approved plan leaves the carried task pending, in ready and in close", async (t) => {
 	const { root, source, newId } = await finishedCarriedRun(t);
-	rmSync(join(runDir(root, source), "plan.json"));
+	removeSourcePlans(root, source);
 	await assertT1NotAccepted(root, newId, "plan.json removed");
 });
 
@@ -1045,7 +1052,7 @@ test("R1.9 (0011): a task_carried event with another node_digest leaves the task
 });
 
 const TAMPERS = {
-	"no approved plan in the source": ({ root, source }) => rmSync(join(runDir(root, source), "plan.json")),
+	"no approved plan in the source": ({ root, source }) => removeSourcePlans(root, source),
 	"no task_carried event": ({ root, newId }) =>
 		editEvents(root, newId, (event) => (event.type === "task_carried" ? null : event)),
 	"another node_digest in the event": ({ root, newId }) =>
@@ -1185,4 +1192,240 @@ test("R3.5 (0011): run cancel records the unaccepted paths of a task with an opt
 	assert.equal(cancelled.code, 0, output(cancelled));
 	assert.deepEqual(cancelled.json().unaccepted_paths, { T1: null });
 	assert.equal(existsSync(sink), false, `cancel wrote ${sink}`);
+});
+
+// --- Spec 0014: keep the approved plan, explain the carry, tie the carry to the source ----
+
+// The fixed reasons of design.md section 2.
+const CARRY_REASONS = [
+	"source run has no approved plan",
+	"git tree unreadable",
+	"task changed since the source plan",
+	"task has no verification",
+	"not completed in the source run",
+	"empty delta",
+	"evidence does not prove the source tree",
+	"delta does not hold at the current tree",
+	"verification fails at HEAD",
+	"could not be decided",
+];
+const PLAN_TASKS = ["T1", "T2", "T3"];
+const approvedPlanFile = (root, runId) => join(runDir(root, runId), "approved-plan.json");
+
+// `run create --carry`, as JSON, with the creation asserted.
+function createCarrying(root, sourceId) {
+	const created = run(root, ["create", SPEC, "--carry", sourceId]);
+	assert.equal(created.code, 0, created.stdout + created.stderr);
+	return created.json();
+}
+const reasonsOf = (json) => Object.fromEntries(json.not_carried.map((entry) => [entry.task, entry.reason]));
+
+function changeTaskBody(root, task, text) {
+	const path = join(root, "specs", SPEC, "tasks.md");
+	writeFileSync(path, readFileSync(path, "utf8").replace(`Body of task ${task}.`, text));
+	commitAll(root, `change ${task}`);
+}
+
+test("R1.3 (0014), issue 88: approve, run plan with another plan, cancel, run create --carry still carries the accepted task", async (t) => {
+	const root = workspace(t);
+	const runId = await approvedRun(root);
+	assert.equal(run(root, ["start", runId, "T1"]).code, 0);
+	writeFile(root, "src/lib/new.txt", "new\n");
+	const accepted = run(root, ["accept", runId, "T1", handoff(root, "t1.json", HANDOFF_T1)]);
+	assert.equal(accepted.code, 0, accepted.stdout + accepted.stderr);
+	commitAll(root, "accepted T1");
+	// A reviewer presents another plan after the approval.
+	changeTaskBody(root, "T2", "A different T2.");
+	const planned = run(root, ["plan", runId]);
+	assert.equal(planned.code, 0, planned.stdout + planned.stderr);
+	const approvedDigest = readJson(manifestPath(root, runId)).approval.digest;
+	assert.notEqual(planned.json().plan_digest, approvedDigest);
+	assert.equal(run(root, ["cancel", runId, "--reason", "re-plan"]).code, 0);
+	const created = createCarrying(root, runId);
+	assert.deepEqual(created.carried.map((entry) => entry.task), ["T1"]);
+	assert.deepEqual(created.not_carried.map((entry) => entry.task).sort(), ["T2", "T3"]);
+	assert.equal(reasonsOf(created).T2, "not completed in the source run");
+	// The source's plan.json is the presented plan; approved-plan.json is the approved one.
+	assert.equal(planDigest(readJson(approvedPlanFile(root, runId))), approvedDigest);
+});
+
+test("R1.3 (0014): the approved plan, not plan.json, is the source's plan", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	// plan.json rewritten to a plan that does not hold T1 as approved.
+	editJson(join(runDir(root, runId), "plan.json"), (plan) => {
+		plan.nodes = plan.nodes.filter((node) => node.id !== "T1");
+	});
+	assert.deepEqual(createCarrying(root, runId).carried.map((entry) => entry.task), ["T1"]);
+});
+
+test("R1.4 (0014): a source with no approved-plan.json is read from plan.json, as before", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	rmSync(approvedPlanFile(root, runId), { force: true });
+	const created = createCarrying(root, runId);
+	assert.deepEqual(created.carried.map((entry) => entry.task), ["T1"]);
+	assert.deepEqual(created.not_carried.map((entry) => entry.task).sort(), ["T2", "T3"]);
+});
+
+test("R1.5, R2.3 (0014): an approved-plan.json that does not hash to approval.digest means no approved plan, with no fallback to plan.json", async (t) => {
+	const tampers = {
+		"another node_digest": (root, runId) =>
+			editJson(approvedPlanFile(root, runId), (plan) => {
+				for (const node of plan.nodes) node.node_digest = "0".repeat(64);
+			}),
+		"a task removed": (root, runId) =>
+			editJson(approvedPlanFile(root, runId), (plan) => {
+				plan.nodes = plan.nodes.filter((node) => node.id !== "T3");
+			}),
+		"not JSON": (root, runId) => writeFileSync(approvedPlanFile(root, runId), "not json\n"),
+	};
+	for (const [label, tamper] of Object.entries(tampers)) {
+		const { root, runId } = await acceptedSource(t);
+		assert.equal(existsSync(join(runDir(root, runId), "plan.json")), true);
+		tamper(root, runId);
+		const created = createCarrying(root, runId);
+		assert.deepEqual(created.carried, [], label);
+		assert.deepEqual(created.not_carried, PLAN_TASKS.map((task) => ({ task, reason: "source run has no approved plan" })), label);
+	}
+});
+
+test("R1.5, R2.3 (0014): an approved-plan.json that matches approval.digest under an approval without provenance is no approved plan", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	const eventId = readJson(manifestPath(root, runId)).approval.event_id;
+	assert.equal(planDigest(readJson(approvedPlanFile(root, runId))), readJson(manifestPath(root, runId)).approval.digest);
+	rmSync(join(resolveCommonDir(root), "aria", "consumed", `${eventId}.json`));
+	const created = createCarrying(root, runId);
+	assert.deepEqual(created.carried, []);
+	assert.deepEqual(created.not_carried, PLAN_TASKS.map((task) => ({ task, reason: "source run has no approved plan" })));
+});
+
+test("R2.1, R2.2 (0014): every task of the new plan is carried or listed once in not_carried with a reason from the fixed list", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	const created = createCarrying(root, runId);
+	assert.ok(Array.isArray(created.not_carried), "not_carried is a list");
+	const listed = [...created.carried.map((entry) => entry.task), ...created.not_carried.map((entry) => entry.task)];
+	assert.deepEqual(listed.sort(), PLAN_TASKS);
+	for (const entry of created.not_carried) {
+		assert.deepEqual(Object.keys(entry).sort(), ["reason", "task"]);
+		assert.ok(CARRY_REASONS.includes(entry.reason), `unknown reason: ${entry.reason}`);
+	}
+	// Nothing read from run state reaches a reason.
+	assert.doesNotMatch(JSON.stringify(created.not_carried), new RegExp(runId));
+});
+
+test("R2.4 (0014): each check of the carry gives its own reason", async (t) => {
+	// Task changed since the source plan.
+	let { root, runId } = await acceptedSource(t);
+	changeTaskBody(root, "T1", "A changed T1.");
+	assert.equal(reasonsOf(createCarrying(root, runId)).T1, "task changed since the source plan");
+
+	// Not completed (T2 and T3 never ran).
+	({ root, runId } = await acceptedSource(t));
+	const plain = reasonsOf(createCarrying(root, runId));
+	assert.equal(plain.T2, "not completed in the source run");
+	assert.equal(plain.T3, "not completed in the source run");
+
+	// Empty delta (T3 is accepted with no changed file).
+	root = workspace(t);
+	runId = await approvedRun(root);
+	acceptTask(root, runId, "T1");
+	acceptTask(root, runId, "T3");
+	commitAll(root, "accepted T1");
+	assert.equal(run(root, ["cancel", runId, "--reason", "re-plan"]).code, 0);
+	assert.equal(reasonsOf(createCarrying(root, runId)).T3, "empty delta");
+
+	// Evidence that did not pass.
+	({ root, runId } = await acceptedSource(t));
+	editJson(join(runDir(root, runId), "evidence/T1-a1-c1.json"), (evidence) => {
+		evidence.passed = false;
+		evidence.exit_code = 1;
+	});
+	assert.equal(reasonsOf(createCarrying(root, runId)).T1, "evidence does not prove the source tree");
+
+	// Delta that no longer holds, committed or only in the working tree.
+	({ root, runId } = await acceptedSource(t));
+	writeFile(root, "src/lib/new.txt", "changed later\n");
+	commitAll(root, "later change");
+	assert.equal(reasonsOf(createCarrying(root, runId)).T1, "delta does not hold at the current tree");
+	({ root, runId } = await acceptedSource(t, { commit: false }));
+	assert.equal(reasonsOf(createCarrying(root, runId)).T1, "delta does not hold at the current tree");
+
+	// Verification red at HEAD.
+	({ root, runId } = await acceptedSource(t));
+	writeFile(root, "src/lib/flag.txt", "FAIL\n");
+	commitAll(root, "a later change breaks the check");
+	assert.equal(reasonsOf(createCarrying(root, runId)).T1, "verification fails at HEAD");
+});
+
+test("R2.5 (0014): a task whose decision throws is not carried and says it could not be decided", async (t) => {
+	const { root, runId } = await acceptedSource(t);
+	// A corrupted task state makes the read throw.
+	writeFileSync(join(runDir(root, runId), "tasks/T1.json"), "not json\n");
+	const created = createCarrying(root, runId);
+	assert.deepEqual(created.carried, []);
+	assert.equal(reasonsOf(created).T1, "could not be decided");
+	assert.ok(created.not_carried.every((entry) => CARRY_REASONS.includes(entry.reason)));
+});
+
+test("R2.6 (0014): without --carry the output of run create has no not_carried", (t) => {
+	const root = workspace(t);
+	const created = run(root, ["create", SPEC]);
+	assert.equal(created.code, 0, created.stdout + created.stderr);
+	assert.equal("not_carried" in created.json(), false);
+});
+
+// R3: the carried entry is tied to what the source run recorded.
+const SOURCE_TAMPERS = {
+	"R3.1: the source has no task_completed event for the task": (root, source) =>
+		editEvents(root, source, (event) => (event.type === "task_completed" && event.task === "T1" ? null : event)),
+	"R3.2: the source has no task state": (root, source) => rmSync(join(runDir(root, source), "tasks/T1.json")),
+	"R3.2: the source task is not completed": (root, source) =>
+		editJson(join(runDir(root, source), "tasks/T1.json"), (state) => (state.state = "running")),
+	"R3.2: the source records another end_tree": (root, source) =>
+		editJson(join(runDir(root, source), "tasks/T1.json"), (state) => (state.end_tree = "f".repeat(40))),
+};
+
+test("R3.1, R3.2, R3.3 (0014): an entry the source run did not complete is not backed, in plan, record-approval, ready and close", async (t) => {
+	for (const [label, tamper] of Object.entries(SOURCE_TAMPERS)) {
+		// run plan and ready
+		let ctx = await carryCreated(t);
+		tamper(ctx.root, ctx.source);
+		const planned = run(ctx.root, ["plan", ctx.newId]);
+		assert.notEqual(planned.code, 0, `${label}: ${output(planned)}`);
+		assert.match(output(planned), /T1/, label);
+		assert.doesNotMatch(output(planned), new RegExp(`${ctx.source}|f{40}`), label);
+		assert.equal(eventsOf(ctx.root, ctx.newId).some((event) => event.type === "plan_presented"), false, label);
+		assert.equal(readyState(ctx.root, ctx.newId, "T1"), "pending", label);
+
+		// run record-approval
+		ctx = await carryCreated(t);
+		await presentAndClick(ctx.root, ctx.newId);
+		tamper(ctx.root, ctx.source);
+		const recorded = run(ctx.root, ["record-approval", ctx.newId]);
+		assert.notEqual(recorded.code, 0, `${label}: ${output(recorded)}`);
+		assert.match(output(recorded), /T1/, label);
+		assert.doesNotMatch(output(recorded), new RegExp(`${ctx.source}|f{40}`), label);
+		assert.equal(readJson(manifestPath(ctx.root, ctx.newId)).approval ?? null, null, label);
+
+		// run close
+		ctx = await finishedCarriedRun(t);
+		tamper(ctx.root, ctx.source);
+		await assertT1NotAccepted(ctx.root, ctx.newId, label);
+	}
+});
+
+test("R3.4 (0014): a task carried by run create --carry passes the re-check, also when carried again from a carried run", async (t) => {
+	const { root, newId } = await finishedCarriedRun(t);
+	assert.equal(run(root, ["plan", newId]).code, 0);
+	assert.equal(readyState(root, newId, "T1"), "completed");
+	assert.equal(run(root, ["close", newId]).code, 0);
+
+	// A second generation: the source itself only carried T1.
+	const first = await acceptedSource(t);
+	const second = await carryStates(first.root, first.runId);
+	assert.equal(second.state("T1"), "completed");
+	assert.equal(run(first.root, ["cancel", second.newId, "--reason", "re-plan again"]).code, 0);
+	const created = createCarrying(first.root, second.newId);
+	assert.deepEqual(created.carried.map((entry) => entry.task), ["T1"]);
+	assert.equal(run(first.root, ["plan", created.run.run_id]).code, 0);
+	assert.equal(readyState(first.root, created.run.run_id, "T1"), "completed");
 });
