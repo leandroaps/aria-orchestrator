@@ -1,7 +1,7 @@
 # Design: keep the approved plan, explain the carry, reserve the plan commands
 
 **Spec ID:** 0014
-**Status:** Draft
+**Status:** Implemented (run 20261209T004016Z-ba2467, commit dd0f6d1; every R#.# verified by npm test, 608/608). R4.9 and R4.10 added after the final security review and fixed by the Lead outside the run (826137d, e34aa4d), with SEC-0014-F2 to F4 and R1, R3, R4; accepted residuals in design.md §4: obfuscated invocations and unlisted wrappers (SEC-0014-R2), the controller exemption covering every controller step (SEC-0014-P2)
 
 Precedents: spec 0009 (`--carry`, `carriedTasks`, the R2 checks), spec 0011
 (the `carriedEntryProblem` re-check, no run-state text in refusals), and the

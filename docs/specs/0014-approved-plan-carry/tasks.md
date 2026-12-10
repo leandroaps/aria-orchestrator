@@ -1,9 +1,9 @@
 # Tasks: keep the approved plan, explain the carry, reserve the plan commands
 
 **Spec ID:** 0014
-**Status:** Draft
+**Status:** Implemented (run 20261209T004016Z-ba2467, commit dd0f6d1; every R#.# verified by npm test, 608/608). R4.9 and R4.10 added after the final security review and fixed by the Lead outside the run (826137d, e34aa4d), with SEC-0014-F2 to F4 and R1, R3, R4; accepted residuals in design.md §4: obfuscated invocations and unlisted wrappers (SEC-0014-R2), the controller exemption covering every controller step (SEC-0014-P2)
 
-- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R4.7, R4.8
+- [x] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R4.7, R4.8; landed in the three test files (dd0f6d1), red run of 15 tests recorded in the handoff
 
   As in `design.md` §5. Every repository, run and approval is built in an
   `mkdtemp` directory; no test resolves this repository's common dir. The
@@ -25,7 +25,7 @@
     - node --check test/tool-guard.test.mjs
   ```
 
-- [ ] **T2** Orchestrate skill and CHANGELOG (`content`) → R2.1, R4.1, R4.3
+- [x] **T2** Orchestrate skill and CHANGELOG (`content`) → R2.1, R4.1, R4.3; landed in `skills/orchestrate/SKILL.md`, `CHANGELOG.md` (dd0f6d1)
 
   `skills/orchestrate/SKILL.md`, the `--carry` section: `run create` now
   lists `not_carried` with a reason per task; read it before replanning.
@@ -46,7 +46,7 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T3** Approved plan, carry reasons, source completion and guard rules (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R4.7, R4.8
+- [x] **T3** Approved plan, carry reasons, source completion and guard rules (`engine`) → R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R3.1, R3.2, R3.3, R3.4, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R4.7, R4.8; landed in `lib/run-state.mjs`, `lib/run-controller.mjs`, `hooks/tool-guard.mjs` (dd0f6d1), accepted at attempt 3
 
   As in `design.md` §1 and §2. Make T1's tests green without editing them;
   a test that looks wrong goes back to `test`.
@@ -123,12 +123,13 @@ chose to fix its findings in this pull request, by the Lead, outside the run
 
 ## Done criteria
 
-- [ ] `npm test` green.
-- [ ] Every R#.# verified by `npm test`.
-- [ ] `security` reviewed the plan before dispatch and the change before
-  done (impact rule `plugin-guard-code`: `lib/**`, `hooks/**`, `skills/**`).
-- [ ] After `aria run close`: `aria usage` table in the pull request, version
+- [x] `npm test` green (608 tests).
+- [x] Every R#.# verified by `npm test` (R4.9, R4.10 by the tests listed under Manual/external verification).
+- [x] `security` reviewed the plan before dispatch and the change before
+  done (impact rule `plugin-guard-code`: `lib/**`, `hooks/**`, `skills/**`),
+  and re-reviewed the Lead's fixes (no blocker).
+- [x] After `aria run close`: `aria usage` table in the pull request, version
   bumped and CHANGELOG section written (`CLAUDE.md`), `Status:` updated in
   the three files, issues #80, #88 and #89 referenced to close, #70 item 3
   noted as done.
-- [ ] The draft pull request marked ready for review.
+- [x] The draft pull request marked ready for review (PR #90).
