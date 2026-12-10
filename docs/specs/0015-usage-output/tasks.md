@@ -17,6 +17,10 @@
   before T2; every other new test fails before T2. Record the red run in the
   handoff, with the list of tests that pass before T2.
 
+  SEC-0015-P4: one test feeds the Skipped lines and Warnings lists a file
+  name holding `\u001b` and `\u202e`, and asserts both are escaped on
+  stderr (spec 0013 escapes control characters in every printed name, and that stays in force for the lists, now on stderr).
+
   ```yaml task-meta
   id: T1
   depends_on: []
@@ -31,7 +35,9 @@
 
   As in `design.md` §1 and §2. Make T1's tests green without editing them;
   a test that looks wrong goes back to `test`. The `bin/aria.mjs` diff is
-  limited to the `usage` command and its import line.
+  limited to the `usage` command and its import line. The Skipped lines
+  and Warnings lists keep `escapeControl` on every file name and warning
+  (SEC-0015-P4).
 
   ```yaml task-meta
   id: T2
@@ -56,12 +62,15 @@
     §5, replace "nothing is sent anywhere" with wording that says the
     table on stdout is meant for the pull request and the rest stays local.
     Create no requirement and renumber nothing.
+
+  T3 runs after T2 because its verification runs `bin/aria.mjs`, which T2
+  edits (SEC-0015-P1).
   - `CHANGELOG.md`: a `### Security` entry under `## Unreleased` naming
     #85, #86 and #87.
 
   ```yaml task-meta
   id: T3
-  depends_on: [T1]
+  depends_on: [T1, T2]
   allowed_paths:
     - skills/orchestrate/SKILL.md
     - docs/specs/0013-token-usage/requirements.md
@@ -75,14 +84,18 @@
 
 ## Lead checks before accepting
 
-- T1: the red run fails on the new assertions, not on a syntax or fixture
-  error; only R1.1 and R3.3 tests pass before T2; no symbolic link is
-  committed under `test/fixtures/`.
+- T1 (SEC-0015-P5): the Lead runs `node --test test/token-usage.test.mjs`
+  on T1's tree, not only reads the handoff. The red run fails on the new
+  assertions, not on a syntax or fixture error; only R1.1 and R3.3 tests
+  pass before T2; no symbolic link is committed under `test/fixtures/`.
 - T2: `lib/token-usage.mjs` still imports only `node:` modules and still
   opens files with `O_NOFOLLOW`; the `bin/aria.mjs` diff stays inside
-  `usage` and its import.
-- T3: the `skills/orchestrate/SKILL.md` diff is limited to step 12; the
-  spec 0013 diff adds citations and wording only.
+  `usage` and its import (SEC-0015-P2: any other hunk goes back to
+  `engine`).
+- T3 (SEC-0015-P3): the `skills/orchestrate/SKILL.md` diff is limited to
+  step 12, and says to paste stdout of `aria usage <run-id>` only: no
+  `--json`, no stderr merged (`2>&1`). The spec 0013 diff adds citations
+  and wording only.
 
 ## Manual/external verification
 
