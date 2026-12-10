@@ -42,8 +42,10 @@ any other.
   run's governance (`planContract`, `governance`), and changing it
   during a run changes the approved plan.
 - Changing how the execute workflow, `agentTypeFor` or the tool guard
-  treat `lead`. They already handle it, and this spec only adds tests
-  that fix that behaviour in place.
+  treat `lead`, beyond R4.5 (SEC-0016-P4). They already handle it, and
+  this spec only adds tests that fix that behaviour in place.
+- The case-sensitivity of the tool guard's own `SENSITIVE_WRITE` and
+  `.git` checks (SEC-0016-P2, which predates this spec): follow-up issue.
 - Moving the release close-out (spec 0012: version bump, CHANGELOG)
   into a `lead` task. That is possible after this spec ships, but it is
   a separate decision.
@@ -54,10 +56,13 @@ any other.
 
 "An agent's territory" is the `allowedPaths` of an agent in
 `aria.config.json`. Two paths overlap as `globsOverlap` in
-`lib/execution-graph.mjs` defines it. "The sensitive set" for a `lead`
-task's paths is: `.aria/**`, `.git/**`, `node_modules/**`,
-`.claude/settings.local.json`, `aria.config.json`, and any path with a
-segment that starts with `.env` or `.dev.vars` or ends with `.pem`.
+`lib/execution-graph.mjs` defines it, applied to the paths after case
+folding (macOS and Windows file systems ignore case, so `.ARIA/runs` is
+`.aria/runs`). "The sensitive set" for a `lead` task's paths is:
+`.aria/**`, `.git/**`, `.claude/**` (every `CONTROL_FILES` path of
+`lib/run-state.mjs` included), `node_modules/**`, `aria.config.json`,
+and any path with a segment, glob segments included, that starts with
+`.env` or `.dev.vars` or ends with `.pem`.
 
 ### R1. As the Lead, I want a task owned by `lead` accepted in the graph, so that work outside the agents' territories runs inside the plan
 
@@ -70,10 +75,11 @@ segment that starts with `.env` or `.dev.vars` or ends with `.pem`.
 
 - **R2.1** IF a `lead` task's task-meta has no `allowed_paths` key, or an empty one, THEN `aria validate graph` SHALL report a finding naming the task.
 - **R2.2** IF a `lead` task's task-meta has no `verification`, or an empty one, THEN `aria validate graph` SHALL report a finding naming the task.
-- **R2.3** IF a positive path of a `lead` task overlaps a positive pattern of an agent's territory, and does not lie inside one of that agent's exclusions (`!pattern`), THEN `aria validate graph` SHALL report a finding naming the task, the path and the agent.
-- **R2.4** IF a path of a `lead` task overlaps the sensitive set, THEN `aria validate graph` SHALL report a finding naming the task and the path.
-- **R2.5** IF a path of a `lead` task holds a `..` segment or is absolute, THEN `aria validate graph` SHALL report a finding naming the task and the path.
+- **R2.3** IF a positive path of a `lead` task, compared case-folded, overlaps a positive pattern of an agent's territory, and does not lie inside one of that agent's exclusions (`!pattern`), THEN `aria validate graph` SHALL report a finding naming the task, the path and the agent.
+- **R2.4** IF a path of a `lead` task, compared case-folded, overlaps the sensitive set, THEN `aria validate graph` SHALL report a finding naming the task and the path.
+- **R2.5** IF a path of a `lead` task is absolute, or is not normalised (a `.` or `..` segment, an empty segment, a leading `./` or a backslash), THEN `aria validate graph` SHALL report a finding naming the task and the path.
 - **R2.6** IF any finding of R2.1 to R2.5 applies, THEN `aria run plan` SHALL refuse to create the run and name the same problems.
+- **R2.7** A `lead` path SHALL lie inside an agent's exclusion only when it equals the exclusion exactly, or the exclusion ends in `/**` and the path's base starts with the exclusion's base.
 
 ### R3. As the owner, I want `lead` reserved, so that a config agent cannot take the main session's name
 
@@ -86,11 +92,13 @@ segment that starts with `.env` or `.dev.vars` or ends with `.pem`.
 - **R4.2** WHILE a `lead` task is running, the tool guard SHALL deny a subagent a write inside that task's `allowed_paths` that lies outside the subagent's own territory.
 - **R4.3** IF the handoff for a `lead` task names a changed file outside the task's `allowed_paths`, THEN `aria run accept` SHALL refuse it.
 - **R4.4** WHEN the handoff and the real change of a `lead` task match its `allowed_paths` and its verification passes, `aria run accept` SHALL complete the task.
+- **R4.5** WHEN a tool call comes from a subagent (the payload carries `agent_id`) whose `agent_type` is `lead` or `aria-orchestrator:lead`, the tool guard SHALL resolve it to an actor that is not `lead`, and SHALL deny it the writes R4.1 allows the main session.
 
 ### R5. As an author of specs, I want the skills to say exactly when `lead` fits, so that I use it only for unowned paths
 
 - **R5.1** The tasks section of `skills/spec/SKILL.md` SHALL say that `lead` owns only paths outside every agent's territory and outside the sensitive set, that its task-meta must declare `allowed_paths` and `verification`, and that `aria.config.json` is never one of its paths.
 - **R5.2** Steps 5–10 of `skills/orchestrate/SKILL.md` SHALL say that the Lead runs a `lead` task with `aria run start`, writes only its `allowed_paths`, writes its handoff with `agent: "lead"`, and runs `aria run accept`.
+- **R5.3** The tasks section of `skills/spec/SKILL.md` SHALL say that WHEN a `lead` path is a governance path (`GOVERNANCE_PATH_PATTERNS` of `lib/impact.mjs`, for example `package.json` or `.github/workflows/**`), `security` reviews the plan before dispatch, and every task whose verification runs a script that the `lead` task can change (for example `npm test` with `package.json`) depends on that `lead` task.
 
 ## 5. Constraints and assumptions
 

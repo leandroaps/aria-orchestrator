@@ -37,39 +37,66 @@ the run (R2.6). An agents-only plan gains no key and keeps its digest
 (R1.4). A plan with owner problems never creates a run, so the key
 never reaches a stored contract.
 
-**Agent overlap (R2.3).** For each positive path `p` of the `lead`
-task, and each agent `a` with positive pattern `q` such that
-`globsOverlap(p, q)`: the path is allowed only if `p` lies inside one
-of `a`'s exclusions, that is, some exclusion `x` of `a` has
-`globBase(p)` starting with `globBase(x)`. Otherwise the message is
+**Case folding (R2.3, R2.4; SEC-0016-P2).** Every comparison below runs
+on `p.toLowerCase()` against lower-cased patterns. A case-insensitive file
+system writes `.ARIA/runs` into `.aria/runs`, and the tool guard does not
+fold case, so the graph check must.
+
+**Agent overlap (R2.3, R2.7; SEC-0016-P3).** For each positive path `p`
+of the `lead` task, and each agent `a` with positive pattern `q` such
+that `globsOverlap(p, q)`: the path is allowed only if it lies inside one
+of `a`'s exclusions `x`, that is, `p === x`, or `x` ends in `/**` and
+`globBase(p)` starts with `globBase(x)` (a base that ends in `/`, so
+`docs/CODEOWNERS.bak` is not inside `!docs/CODEOWNERS`). Otherwise the
+message is
 `T3: lead path ".github/**" overlaps the territory of "engine" (lib/**)`.
 The `lead` task's own exclusions (`!…`) are ignored here. They only
 narrow the task.
 
-**Sensitive set (R2.4).** A constant `LEAD_SENSITIVE` in
-`lib/execution-graph.mjs`: directories `.aria/**`, `.git/**` and
-`node_modules/**` and the files `.claude/settings.local.json` and
-`aria.config.json` (`CONFIG_FILE`), compared with `globsOverlap`. Then
-a segment check on the path's literal part (the part before any `*`):
-any segment matching `/^\.env/`, `/^\.dev\.vars/` or `/\.pem$/`. A bare
-`**` overlaps everything and is refused. This is a narrower copy of the
-tool guard's `SENSITIVE_WRITE`. The guard keeps its own list, because
-`hooks/` imports `lib/` and not the other way round.
+**Sensitive set (R2.4; SEC-0016-P1, P6).** A constant `LEAD_SENSITIVE`
+in `lib/execution-graph.mjs`: `.aria/**`, `.git/**`, `.claude/**` and
+`node_modules/**`, and the file `aria.config.json` (`CONFIG_FILE`),
+compared with `globsOverlap`. `.claude/**` covers every
+`CONTROL_FILES` path, and a test asserts that each value of
+`CONTROL_FILES` is refused, so a new control file outside `.claude/`
+fails that test until it is added. Then a check on **every** segment,
+glob segments included: a segment matching `/^\.env/`,
+`/^\.dev\.vars/` or `/\.pem$/` (so `certs/*.pem` is refused). A bare
+`**` overlaps everything and is refused. A broad glob such as
+`certs/**` can still hold a `.pem`. The guard's `SENSITIVE_WRITE`
+blocks the concrete write, and this is recorded as a residual. The
+guard keeps its own list, because `hooks/` imports `lib/` and not the
+other way round.
 
-**Unsafe paths (R2.5).** `..` as a segment, or a path starting with
-`/`.
+**Unnormalised paths (R2.5; SEC-0016-P6).** Refuse a path that starts
+with `/` or `./`, holds a backslash, or has an empty, `.` or `..`
+segment.
 
 **Reserved name (R3).** `checkAgent` in `lib/config.mjs` adds the
 problem `agents.lead: the name "lead" is reserved for the main session`.
 The schema adds `"propertyNames": { "not": { "const": "lead" } }` to
 `agents`.
 
-**Unchanged paths (R4).** `actorTerritory` already gives the main
-session the `allowed_paths` of a running `lead` node, and subagents
-only those of their own nodes. `acceptCommand` already compares the
-handoff's agent with `task.owner` and the delta with `allowed_paths`.
-T1 pins this behaviour with tests, and T2 does not touch
-`hooks/tool-guard.mjs` or `acceptCommand`.
+**Subagent named `lead` (R4.5; SEC-0016-P4).** `actorOf` in
+`hooks/tool-guard.mjs`: when the payload carries `agent_id` and the
+resolved name is `lead`, return `subagent:lead`. That name matches no
+node owner, no territory and no relaxation (`actor !== "lead"` holds),
+so the subagent gets the default subagent rules. Nothing else in
+`hooks/` changes.
+
+**Unchanged paths (R4.1 to R4.4).** `actorTerritory` already gives the
+main session the `allowed_paths` of a running `lead` node, and
+subagents only those of their own nodes. `acceptCommand` already
+compares the handoff's agent with `task.owner` and the delta with
+`allowed_paths`. T1 pins this behaviour with tests, and T3 does not
+touch `acceptCommand`.
+
+**Governance paths (R5.3; SEC-0016-P5).** This is a rule in the spec
+skill, not in code. `aria classify` already marks a plan as needing
+`security` when a task's `allowed_paths` holds a governance path, so
+the pre-dispatch review runs. The skill adds the dependency rule for
+verification scripts. A spec that ignores the rule is caught by that
+review, not by the graph.
 
 ## 2. Interfaces and data
 
@@ -97,19 +124,24 @@ upgrade. No known config has one, and the error names the fix.
   `lib/` fits the graph check, at the cost of two lists to keep aligned.
   T1 adds a test that every directory in `LEAD_SENSITIVE` is also denied
   by the guard.
-- **Residual:** a `lead` path may still name a file that a project
+- **Residuals.** The tool guard's own `SENSITIVE_WRITE` and `.git`
+  checks are case-sensitive (pre-existing, SEC-0016-P2): follow-up
+  issue. A broad `lead` glob can hold a file that the segment check
+  cannot see (SEC-0016-P6), and the guard blocks the concrete write.
+  The dependency rule of R5.3 is enforced by review, not by the graph
+  (SEC-0016-P5). A `lead` path may still name a file that a project
   treats as sensitive but ARIA does not know about (for example
   `.npmrc`). `security` reviews each plan with `lead` paths that touch
   CI or credentials (the `ci-cd` impact rule covers `.github/**`).
 
 ## 5. Verification
 
-- `test/validate.test.mjs`: R1.1, R1.3, R2.1 to R2.5 through
+- `test/validate.test.mjs`: R1.1, R1.3, R2.1 to R2.5 and R2.7 through
   `graphFindings` and `buildExecutionGraph` on fixture specs.
 - `test/run-state.test.mjs`: R1.2, R1.4 (the digest of an agents-only
   fixture plan equals a recorded constant), R2.6.
 - `test/config.test.mjs`, `test/config-schema.test.mjs`: R3.1, R3.2.
-- `test/tool-guard.test.mjs`: R4.1, R4.2.
+- `test/tool-guard.test.mjs`: R4.1, R4.2, R4.5.
 - `test/run-cli.test.mjs`: R4.3, R4.4 (start, handoff with
   `agent: "lead"`, accept).
-- `test/contracts.test.mjs`: R5.1, R5.2, by text.
+- `test/contracts.test.mjs`: R5.1, R5.2, R5.3, by text.
