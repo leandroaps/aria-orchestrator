@@ -528,13 +528,92 @@ export const ARIA_VALUE_OPTIONS = new Set([
 	"manual", "pr", "reason", "repro", "requirement", "root", "sessions-dir",
 ]);
 
-// Where one shell command ends and another starts, for this reader: lists,
-// pipes, background `&`, subshells, groups and command substitution.
-const COMMAND_BREAK = /\|\||&&|;|\||&|\n|\$\(|[(){}`]/;
+// A shell line read for the aria subcommands it runs (R4.7 to R4.10,
+// SEC-0014-F1, R1, R3). Not a shell parser: it knows quotes, backslash
+// escapes, command breaks outside quotes and redirections, and errs on the
+// side of denying. Variables, `eval`, aliases and unlisted wrappers stay
+// beyond it (design.md §4).
+//
+// `commandPieces` cuts the line at every break outside quotes: lists, pipes,
+// background `&` (not the `&` of `2>&1`, `&>` or `>&`), subshells, groups
+// and command substitution. Each piece is a list of words, quotes removed
+// and escapes resolved, so `FOO="a b"` and `'run plan'` are one word each.
+function commandPieces(line) {
+	const pieces = [];
+	let words = [];
+	let word = null;
+	const endWord = () => {
+		if (word !== null) words.push(word);
+		word = null;
+	};
+	const endPiece = () => {
+		endWord();
+		if (words.length > 0) pieces.push(words);
+		words = [];
+	};
+	for (let index = 0; index < line.length; index += 1) {
+		const char = line[index];
+		const next = line[index + 1];
+		if (char === "\\") {
+			if (next === "\n") {
+				index += 1;
+				endWord();
+				continue;
+			}
+			word = (word ?? "") + (next ?? "");
+			index += 1;
+			continue;
+		}
+		if (char === "'" || char === '"') {
+			const close = line.indexOf(char, index + 1);
+			const end = close < 0 ? line.length : close;
+			word = (word ?? "") + line.slice(index + 1, end);
+			index = end;
+			continue;
+		}
+		if (char === " " || char === "\t") {
+			endWord();
+			continue;
+		}
+		const previous = line[index - 1];
+		const redirecting = char === "&" && (next === ">" || previous === ">" || previous === "<");
+		if (!redirecting && (char === "\n" || char === ";" || char === "|" || char === "&" || "(){}`".includes(char))) {
+			endPiece();
+			continue;
+		}
+		if (char === "$" && next === "(") {
+			endPiece();
+			index += 1;
+			continue;
+		}
+		word = (word ?? "") + char;
+	}
+	endPiece();
+	return pieces;
+}
+
+// A redirection word (`>f`, `2>&1`, `&>f`, `<f`, `>>`): dropped, and when the
+// operator stands alone, the word after it (its target) goes with it.
+const REDIRECTION = /^\d*(>>?|<<?|&>>?|>&|<&)/;
+const BARE_REDIRECTION = /^\d*(>>?|<<?|&>>?|>&|<&)$/;
+
+function withoutRedirections(words) {
+	const kept = [];
+	for (let index = 0; index < words.length; index += 1) {
+		if (BARE_REDIRECTION.test(words[index])) {
+			index += 1;
+			continue;
+		}
+		if (REDIRECTION.test(words[index])) continue;
+		kept.push(words[index]);
+	}
+	return kept;
+}
 
 // The positional words after an `aria` program word: options, `--opt=value`
 // and the value of a value-taking option are dropped; after `--` every word
-// is positional, as for `parseArgs`.
+// is positional, as for `parseArgs`. A quoted word with spaces is split
+// again (`aria 'run plan'` dispatches as `run plan`, R1.3).
 function ariaPositionals(tokens) {
 	const words = [];
 	let optionsEnded = false;
@@ -549,48 +628,49 @@ function ariaPositionals(tokens) {
 			if (!name.includes("=") && ARIA_VALUE_OPTIONS.has(name)) index += 1;
 			continue;
 		}
-		words.push(token);
+		words.push(...token.split(/\s+/).filter(Boolean));
 	}
 	return words;
 }
 
 // Words a shell skips before the program it runs.
-const SHELL_LEAD_WORDS = new Set(["!", "if", "then", "else", "elif", "do", "while", "until", "time", "nohup", "exec", "command", "builtin", "sudo"]);
+const SHELL_LEAD_WORDS = new Set(["!", "if", "then", "else", "elif", "do", "while", "until", "builtin", "coproc", "noglob"]);
 // Programs that run another program named among their own arguments. When
 // one of these is the program, any `aria` word after it is taken as the
-// program it runs (`env -i aria …`, `xargs -I {} aria …`, `node --title x
-// bin/aria.mjs …`).
-const WRAPPER_PROGRAMS = new Set(["env", "nice", "timeout", "xargs", "stdbuf", "caffeinate", "node", "nodejs", "npx", "bunx"]);
+// program it runs (`env -i aria …`, `time -p aria …`, `xargs -I {} aria …`,
+// `node --title x bin/aria.mjs …`). This also denies `xargs grep aria usage`:
+// a wrapper's argument named `aria` is read as the program.
+const WRAPPER_PROGRAMS = new Set([
+	"env", "nice", "timeout", "xargs", "stdbuf", "caffeinate", "time", "nohup", "exec", "command", "sudo",
+	"setsid", "watch", "node", "nodejs", "npx", "bunx", "bun",
+]);
+// Shells whose `-c` string is a command line of its own.
+const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 
-const isAriaWord = (token) => {
-	const name = token.split("/").at(-1);
-	return name === "aria" || name === "aria.mjs";
-};
+const baseName = (word) => word.split("/").at(-1);
+const isAriaWord = (word) => baseName(word) === "aria" || baseName(word) === "aria.mjs";
 
-// The aria subcommands a command line runs (R4.7, R4.8, SEC-0014-F1):
-// heredoc bodies dropped, line continuations joined, the line cut at every
-// command break (`&`, subshells and groups included), each piece tokenised
-// with the quotes dropped. In a piece, assignments (`FOO=1`), `!`, reserved
-// words and `time`/`nohup`/`exec`/`command` are skipped to reach the
-// program. The program is `aria`, or a wrapper with an `aria` word among its
-// arguments. Anything else (`echo aria usage`, `grep 'run plan'`) runs
-// another program and is not a subcommand (R4.8).
-function ariaSubcommands(fullCommand) {
-	const command = withoutHeredocBodies(fullCommand).replace(/\\\r?\n/g, " ");
+function ariaSubcommands(fullCommand, depth = 0) {
 	const found = [];
-	for (const piece of command.split(COMMAND_BREAK)) {
-		const tokens = shellTokens(piece.trim());
+	for (const piece of commandPieces(withoutHeredocBodies(fullCommand))) {
+		const words = withoutRedirections(piece);
 		let index = 0;
-		while (index < tokens.length && (/^\w+=/.test(tokens[index]) || SHELL_LEAD_WORDS.has(tokens[index]))) index += 1;
-		const program = tokens[index];
+		while (index < words.length && (/^\w+=/.test(words[index]) || SHELL_LEAD_WORDS.has(words[index]))) index += 1;
+		const program = words[index];
 		if (program === undefined) continue;
 		if (isAriaWord(program)) {
-			found.push(ariaPositionals(tokens.slice(index + 1)));
+			found.push(ariaPositionals(words.slice(index + 1)));
 			continue;
 		}
-		if (!WRAPPER_PROGRAMS.has(program.split("/").at(-1))) continue;
-		const at = tokens.findIndex((token, position) => position > index && isAriaWord(token));
-		if (at >= 0) found.push(ariaPositionals(tokens.slice(at + 1)));
+		const name = baseName(program);
+		if (SHELLS.has(name) && depth < 3) {
+			const flag = words.findIndex((word, at) => at > index && /^-[a-z]*c[a-z]*$/.test(word));
+			if (flag >= 0 && words[flag + 1] !== undefined) found.push(...ariaSubcommands(words[flag + 1], depth + 1));
+			continue;
+		}
+		if (!WRAPPER_PROGRAMS.has(name)) continue;
+		const at = words.findIndex((word, position) => position > index && isAriaWord(word));
+		if (at >= 0) found.push(ariaPositionals(words.slice(at + 1)));
 	}
 	return found;
 }

@@ -141,11 +141,15 @@ This spec makes four changes:
   `aria run status <run-id> | grep 'run plan'`), the tool guard SHALL NOT
   deny it on this account.
 - **R4.9** IF the command of R4.1 or R4.3 is written with a value-taking
-  option before or inside the subcommand (`aria --root . run plan`), behind
-  an assignment, `!`, a reserved word, `time`, `nohup`, `command` or a
-  wrapper program (`env`, `xargs`, `timeout`, `node <options>`, `npx`), or
-  inside a subshell, a group, a command substitution or after `&`, THEN the
-  tool guard SHALL deny it as in R4.1 or R4.3 (SEC-0014-F1).
+  option before or inside the subcommand (`aria --root . run plan`), with a
+  redirection anywhere in it (`aria 2>&1 run plan`), with the subcommand
+  quoted as one word (`aria 'run plan'`), behind an assignment (quoted
+  values included), `!` or a reserved word, behind a wrapper program and
+  its options (`time -p`, `nohup`, `command`, `exec`, `sudo`, `env`,
+  `xargs`, `timeout`, `node <options>`, `npx`), inside the `-c` string of
+  `sh`, `bash` or `zsh`, or inside a subshell, a group, a command
+  substitution or after `&`, THEN the tool guard SHALL deny it as in R4.1 or
+  R4.3 (SEC-0014-F1, SEC-0014-R1).
 - **R4.10** IF a subagent runs a command of R4.6 in a form of R4.7 or R4.9,
   THEN the tool guard SHALL deny it as in R4.6.
 

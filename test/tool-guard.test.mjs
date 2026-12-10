@@ -564,3 +564,55 @@ test("R4.9 (0014), SEC-0014-F1: the guard's value-taking options are the CLI's",
 	assert.ok(strings.length > 0);
 	assert.deepEqual([...ARIA_VALUE_OPTIONS].sort(), strings);
 });
+
+test("R4.9 (0014), SEC-0014-R1: options after a prefix, quoted assignments, a quoted subcommand, redirections and sh -c do not get around R4.1 and R4.3", (t) => {
+	const root = workspace(t);
+	const forms = [
+		`time -p aria run plan ${RUN}`,
+		`command -p aria usage ${RUN}`,
+		`command -- aria usage ${RUN}`,
+		`nohup -- aria usage ${RUN}`,
+		`exec -a x aria usage ${RUN}`,
+		`sudo -E aria run plan ${RUN}`,
+		`/usr/bin/time aria run plan ${RUN}`,
+		`FOO="a b" aria run plan ${RUN}`,
+		`aria 'run plan' ${RUN}`,
+		`aria "run create" ${SPEC}`,
+		`aria run\\ plan ${RUN}`,
+		`aria 2>&1 run plan ${RUN}`,
+		`aria &>/dev/null usage ${RUN}`,
+		`aria >/dev/null run plan ${RUN}`,
+		`aria > out.txt run plan ${RUN}`,
+		`2>/dev/null aria run plan ${RUN}`,
+		`>out.txt aria usage ${RUN}`,
+		`aria run 2>/dev/null plan ${RUN}`,
+		`bash -c 'aria run plan ${RUN}'`,
+		`sh -c "aria usage ${RUN}"`,
+		`zsh -lc 'true; aria usage ${RUN}'`,
+	];
+	for (const command of forms) {
+		const reason = reasonOf(root, bash(command, general));
+		assert.ok(reason, `general-purpose: ${JSON.stringify(command)} was allowed`);
+		assert.match(reason, /main session/, command);
+	}
+	for (const command of [`aria run 2>/dev/null cancel ${RUN} --reason x`, `aria 'run cancel' ${RUN}`, `bash -c 'aria run select ${RUN}'`]) {
+		assert.ok(reasonOf(root, bash(command, controller)), `controller: ${JSON.stringify(command)}`);
+	}
+});
+
+test("R4.8 (0014), SEC-0014-R3: aria words inside quoted text are data, not commands", (t) => {
+	const root = workspace(t);
+	const commands = [
+		'grep -n "(aria usage" docs/x.md',
+		`echo "see (aria run plan ${RUN})"`,
+		'git commit -m "docs: explain {aria usage} and (aria run plan)"',
+		`echo "x & aria usage ${RUN}"`,
+		"rg 'aria run plan|aria usage' docs",
+		"grep -n 'foo; aria usage' docs/x.md",
+		`aria run status ${RUN} 2>&1 | grep 'run plan'`,
+	];
+	for (const command of commands) {
+		const reason = reasonOf(root, bash(command, general));
+		assert.ok(reason === null || !/main session/.test(reason), `${command}: ${reason}`);
+	}
+});

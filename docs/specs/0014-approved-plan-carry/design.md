@@ -106,7 +106,7 @@ The reasons, in check order:
 | `git tree unreadable` | `snapshotTree`/`rev-parse HEAD^{tree}` failed or not a tree id |
 | `task changed since the source plan` | absent from the source plan, or another `node_digest`; or, once the task is known to be completed in the source, another `body` |
 | `task has no verification` | `node.verification` empty |
-| `not completed in the source run` | state not `completed`, invalid `end_tree`, or no `task_completed` (or, for a carried source task, not on the source's carried list) |
+| `not completed in the source run` | state not `completed` or invalid `end_tree` (checked before the body); no `task_completed`, or for a carried source task not on the source's carried list (checked after `empty delta`, SEC-0014-R4) |
 | `empty delta` | no changed files |
 | `evidence does not prove the source tree` | missing or failed evidence, or another task or tree |
 | `delta does not hold at the current tree` | `deltaHolds` false |
@@ -138,10 +138,17 @@ state.
   (`approved-plans/<digest>.json`).** Rejected. Only the approval the
   manifest records counts, so one file that is replaced with it is enough.
 - **Residual: obfuscated invocations** (variables, `eval`, aliases, a
-  wrapper the guard does not list). Quoting, options before the subcommand
+  wrapper the guard does not list: `find -exec`, `npm exec`, `env -S`,
+  `script`, and a differently cased `Aria` on a case-insensitive disk;
+  SEC-0014-R2). Quoting, options before the subcommand
   and line continuations are covered by R4.7 (SEC-0014-P1); value-taking
   options, prefixes, wrappers, subshells, groups, command substitution and
-  `&` by R4.9 (SEC-0014-F1, fixed by the Lead after the run). The guard's
+  `&` by R4.9 (SEC-0014-F1), then redirections, a quoted subcommand,
+  options after a prefix, quoted assignments and `sh -c` (SEC-0014-R1), all
+  fixed by the Lead after the run. The reader cuts the line only outside
+  quotes, so quoted text that names `aria run plan` is data (SEC-0014-R3).
+  It still errs on the side of denying: a wrapper's argument named `aria`
+  is read as the program (`xargs grep aria usage` is denied). The guard's
   list of value-taking options is pinned to the CLI's `OPTIONS` by a test. The guard is textual, so a subagent can still get around it. The
   effect is limited: for `run plan`, the approved plan is now safe (R1) and
   an approval still needs the owner's click; for `usage`, the output is a

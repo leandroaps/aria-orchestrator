@@ -115,6 +115,11 @@ chose to fix its findings in this pull request, by the Lead, outside the run
   and §4; no code change.
 - SEC-0014-F4 (Low): `recordApproval` writes `approved-plan.json` before
   saving the approved manifest.
+- Security re-review of that fix: SEC-0014-R1 (Low) and R3 (Low) fixed by
+  a quote-aware reader in `hooks/tool-guard.mjs` (`commandPieces`,
+  redirections dropped, `time`/`command`/`exec`/`nohup`/`sudo` as wrappers,
+  `sh -c` read again); R2 (Info) recorded as a residual in `design.md` §4;
+  R4 (Info) fixed in the `design.md` §2 table.
 
 ## Done criteria
 
