@@ -3,7 +3,7 @@
 **Spec ID:** 0016
 **Status:** Draft
 
-- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4, R4.5, R5.1, R5.2, R5.3
+- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R5.1, R5.2, R5.3
 
   Write the tests in the files listed in `design.md` §5. Fixture specs
   and configs are built at run time in an `mkdtemp` directory, as the
@@ -14,10 +14,14 @@
   cover case variants: `.ARIA/**`, `.GIT/hooks/**`, `Aria.config.json`,
   `Node_modules/**` and `LIB/**` against `engine`. R2.4 covers each entry
   of the sensitive set, each value of `CONTROL_FILES`, `certs/*.pem` and
-  a bare `**`. R2.5 covers `/x`, `./x`, `a//b`, `a/./b`, `a/../b` and
+  a bare `**`, with the set written literally in the test, never read
+  from the constant T3 defines (SEC-0016-D4). R2.5 also covers `.aria./**`,
+  `.git /hooks/**` and `a:b`. R2.5 covers `/x`, `./x`, `a//b`, `a/./b`, `a/../b` and
   `a\\b`. R4.5 sends a payload with `agent_id` and `agent_type` `lead`,
   then `aria-orchestrator:lead`, while a `lead` task runs, and expects
-  the write inside its `allowed_paths` denied. R1.4 fixes the digest of an agents-only fixture plan as a
+  the write inside its `allowed_paths` denied. R4.6 edits a running
+  `lead` task's task-meta to `lib/**` and expects the main session's
+  write there denied. R1.4 fixes the digest of an agents-only fixture plan as a
   constant computed on the current `main`, before T2.
 
   R4.1 to R4.4 already hold once a `lead` run can exist. Their tests
@@ -68,11 +72,12 @@
     - node bin/aria.mjs validate contracts
   ```
 
-- [ ] **T3** Accept `lead` in the graph and reserve the name (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4, R4.5
+- [ ] **T3** Accept `lead` in the graph and reserve the name (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6
 
   As in `design.md` §1. Make T1's tests green without editing them. A
   test that looks wrong goes back to `test`. In `hooks/tool-guard.mjs`
-  change only `actorOf` (R4.5). Do not touch `acceptCommand` or
+  change only `actorOf` (R4.5) and the node filter in `actorTerritory`
+  (R4.6). Do not touch `acceptCommand` or
   `workflows/`.
 
   ```yaml task-meta
@@ -95,8 +100,12 @@
 - T1: run the new tests on T1's tree. The red run fails on assertions,
   not on syntax or fixtures, and the R1.4 constant was computed before
   any change to `lib/`.
-- T3: the `hooks/tool-guard.mjs` diff is limited to `actorOf`; the
-  diff leaves `workflows/` and `acceptCommand` untouched, and `planContract` adds `owner_problems` only when the
+- T3 (SEC-0016-D3): the `hooks/tool-guard.mjs` diff is limited to
+  `actorOf` and the node filter in `actorTerritory`; the `lib/run-state.mjs`
+  diff to `planContract` and `graphProblems`; the `lib/config.mjs` diff
+  to `checkAgent`. `CONTROL_FILES`, the approval recording and the
+  sensitive snapshot are unchanged, and `workflows/` and `acceptCommand`
+  are untouched, and `planContract` adds `owner_problems` only when the
   list is not empty.
 
 ## Manual/external verification
@@ -114,6 +123,8 @@
   done (`lib/**`, `hooks/**`, `schema/**`, `skills/**`).
 - [ ] Follow-up issue opened for the case-sensitive `SENSITIVE_WRITE`
   and `.git` checks of the tool guard (SEC-0016-P2).
+- [ ] Follow-up issue opened for an impact rule on `site/**`
+  (SEC-0016-D7).
 - [ ] After `aria run close`: `aria usage` table in the pull request,
   version bumped and CHANGELOG section written (`CLAUDE.md`), `Status:`
   updated in the three files.

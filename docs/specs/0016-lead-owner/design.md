@@ -68,9 +68,11 @@ blocks the concrete write, and this is recorded as a residual. The
 guard keeps its own list, because `hooks/` imports `lib/` and not the
 other way round.
 
-**Unnormalised paths (R2.5; SEC-0016-P6).** Refuse a path that starts
-with `/` or `./`, holds a backslash, or has an empty, `.` or `..`
-segment.
+**Unnormalised paths (R2.5; SEC-0016-P6, D5).** Refuse a path that
+starts with `/` or `./`, holds a backslash, or has an empty, `.` or `..`
+segment, a segment that ends in `.` or a space, or a segment that holds
+`:`. Windows rewrites the first two (`.aria./` is `.aria/`), and `:`
+names an NTFS alternate stream.
 
 **Reserved name (R3).** `checkAgent` in `lib/config.mjs` adds the
 problem `agents.lead: the name "lead" is reserved for the main session`.
@@ -81,8 +83,14 @@ The schema adds `"propertyNames": { "not": { "const": "lead" } }` to
 `hooks/tool-guard.mjs`: when the payload carries `agent_id` and the
 resolved name is `lead`, return `subagent:lead`. That name matches no
 node owner, no territory and no relaxation (`actor !== "lead"` holds),
-so the subagent gets the default subagent rules. Nothing else in
-`hooks/` changes.
+so the subagent gets the default subagent rules.
+
+**Stale task-meta (R4.6; SEC-0016-D2).** `actorTerritory` skips a node
+whose `ownerProblems` is not empty. If the Lead edits a running `lead`
+task's task-meta into a refused path, the guard denies the write instead
+of waiting for `accept`. Nothing else in `hooks/` changes. The longer
+fix, reading `allowed_paths` from the run's approved plan, is out of
+scope.
 
 **Unchanged paths (R4.1 to R4.4).** `actorTerritory` already gives the
 main session the `allowed_paths` of a running `lead` node, and
@@ -95,7 +103,9 @@ touch `acceptCommand`.
 skill, not in code. `aria classify` already marks a plan as needing
 `security` when a task's `allowed_paths` holds a governance path, so
 the pre-dispatch review runs. The skill adds the dependency rule for
-verification scripts. A spec that ignores the rule is caught by that
+verification scripts and instruction files, and the rule that a `lead`
+task never verifies itself only with a script it can change
+(SEC-0016-D1, D6). A spec that ignores the rule is caught by that
 review, not by the graph.
 
 ## 2. Interfaces and data
@@ -122,8 +132,8 @@ upgrade. No known config has one, and the error names the fix.
 - **Reusing the guard's `SENSITIVE_WRITE`.** It is a list of regexes
   over concrete paths, not globs, and lives in `hooks/`. A glob list in
   `lib/` fits the graph check, at the cost of two lists to keep aligned.
-  T1 adds a test that every directory in `LEAD_SENSITIVE` is also denied
-  by the guard.
+  T1 lists the sensitive set literally, as `requirements.md` §4 gives
+  it, and never iterates `LEAD_SENSITIVE` alone (SEC-0016-D4).
 - **Residuals.** The tool guard's own `SENSITIVE_WRITE` and `.git`
   checks are case-sensitive (pre-existing, SEC-0016-P2): follow-up
   issue. A broad `lead` glob can hold a file that the segment check
@@ -141,7 +151,7 @@ upgrade. No known config has one, and the error names the fix.
 - `test/run-state.test.mjs`: R1.2, R1.4 (the digest of an agents-only
   fixture plan equals a recorded constant), R2.6.
 - `test/config.test.mjs`, `test/config-schema.test.mjs`: R3.1, R3.2.
-- `test/tool-guard.test.mjs`: R4.1, R4.2, R4.5.
+- `test/tool-guard.test.mjs`: R4.1, R4.2, R4.5, R4.6.
 - `test/run-cli.test.mjs`: R4.3, R4.4 (start, handoff with
   `agent: "lead"`, accept).
 - `test/contracts.test.mjs`: R5.1, R5.2, R5.3, by text.
