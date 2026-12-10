@@ -240,8 +240,9 @@ so the next spec can start in the same worktree. It refuses while a task is
 not accepted or a file of the accepted change is not committed; files in no
 task's change do not count. Never cancel a run that is `ready_for_review`.
 
-After `aria run close`, run `aria usage <run-id>` and add its table to the
-pull request description under a `Token usage` heading.
+After `aria run close`, run `aria usage <run-id>` and paste its stdout,
+unchanged, into the pull request description under a `Token usage` heading.
+What the command writes to stderr is not for the pull request.
 
 Update `Status:` in the spec's three files to what actually exists, never
 optimistic; list any requirement left unverified, with the reason.

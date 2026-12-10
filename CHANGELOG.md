@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.2.7 — 2026-12-09
+
+Ships spec 0015.
+
+- Security: `aria usage` no longer follows a linked `<session>/workflows`
+  directory (#85), prints names as code spans so GitHub does not render
+  them as mentions or links (#86), and writes the Skipped lines and
+  Warnings lists to stderr, leaving only the table on stdout (#87).
+
 ## 0.2.6 — 2026-12-09
 
 Ships spec 0014.

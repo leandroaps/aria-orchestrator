@@ -18,6 +18,7 @@ import {
 	readdirSync,
 	rmSync,
 	statSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -387,6 +388,8 @@ test("R3.1 R3.2 R3.5 R3.7 the table: columns, order, Total last, escaped names, 
 	for (const line of tableLines) assert.equal(unescapedPipes(line), 8, line);
 	const weird = tableLines.find((line) => line.includes("bad"));
 	assert.ok(weird.includes("bad\\|name"), "the pipe is escaped");
+	// Spec 0015 R2.1: the name cell is a code span.
+	assert.ok(weird.startsWith("| `workflow bad"), "the name is inside a code span");
 	assert.ok(!result.stdout.includes("\u0007"), "no raw control character");
 	assert.ok(!result.stdout.split("\n").some((line) => line.startsWith("break")), "line break escaped");
 });
@@ -395,17 +398,19 @@ test("R2.4 R3.1 warnings are listed in the output and name the file", (t) => {
 	const dir = copyFixtures(t);
 	const result = aria(["usage", RUN, "--sessions-dir", dir], repo(t), t);
 	assert.equal(result.code, 0);
-	const output = result.stdout + result.stderr;
-	assert.ok(output.includes("agent-a2.meta.json"));
-	assert.ok(output.includes("agent-a3.meta.json"));
+	// Spec 0015 R3.4: the lists are on stderr, not on stdout.
+	assert.ok(result.stderr.includes("agent-a2.meta.json"));
+	assert.ok(result.stderr.includes("agent-a3.meta.json"));
+	assert.ok(!result.stdout.includes("agent-a2.meta.json"));
 });
 
 test("R1.6 the skipped-line count is reported per file", (t) => {
 	const dir = copyFixtures(t);
 	const result = aria(["usage", RUN, "--sessions-dir", dir], repo(t), t);
 	assert.equal(result.code, 0);
-	const output = result.stdout + result.stderr;
-	assert.ok(output.includes(`${SESSION_A}.jsonl`), "names the file with skipped lines");
+	// Spec 0015 R3.4: the list is on stderr, not on stdout.
+	assert.ok(result.stderr.includes(`${SESSION_A}.jsonl`), "names the file with skipped lines");
+	assert.ok(!result.stdout.includes(SESSION_A));
 });
 
 test("R3.3 --json prints the rows and totals as JSON instead of the table", (t) => {
@@ -523,4 +528,256 @@ test("R3.6 aria --help lists usage <run-id> with --sessions-dir and --json", (t)
 	assert.match(result.stdout, /usage <run-id>/);
 	assert.match(result.stdout, /--sessions-dir/);
 	assert.match(result.stdout, /--json/);
+});
+
+// ============================================================================
+// Spec 0015 (safe output for aria usage). Cases come from its requirements.md.
+// Links are made at run time in mkdtemp copies; none is committed.
+// ============================================================================
+
+const OUTSIDE = "OUTSIDE-NAME-MARKER";
+const SESSION_C = "cccccccc-0000-4000-8000-0000000000c3";
+
+function counted(id, extra = {}) {
+	return assistantLine(id, { ...GOOD_USAGE }, extra);
+}
+
+// A directory outside the sessions copy, holding agent logs whose names carry OUTSIDE.
+function outsideAgents(t, ids) {
+	const out = join(tmp(t, "aria-outside-"), "agents");
+	mkdirSync(out, { recursive: true });
+	for (const id of ids) {
+		writeFileSync(join(out, `agent-${id}.jsonl`), `${counted(`msg_out_${id}`)}\n`);
+		writeFileSync(join(out, `agent-${id}.meta.json`), JSON.stringify({ agentType: OUTSIDE }));
+	}
+	return out;
+}
+
+function everything(dir, root, t) {
+	const direct = collect(dir);
+	const cli = aria(["usage", RUN, "--sessions-dir", dir], root, t);
+	return [JSON.stringify(direct), renderTable(direct), cli.stdout, cli.stderr, readFileSync(usageJsonPath(root), "utf8")];
+}
+
+// --- R1: linked directories --------------------------------------------------
+
+test("R1.1 (0015) a linked <session> directory is not read", (t) => {
+	const dir = copyFixtures(t);
+	const out = join(tmp(t, "aria-outside-"), "session");
+	mkdirSync(join(out, "subagents"), { recursive: true });
+	writeFileSync(join(out, "subagents", "agent-x.jsonl"), `${counted("msg_out_1")}\n`);
+	writeFileSync(join(out, "subagents", "agent-x.meta.json"), JSON.stringify({ agentType: OUTSIDE }));
+	symlinkSync(out, join(dir, SESSION_C));
+	const root = repo(t);
+	for (const text of everything(dir, root, t)) assert.ok(!text.includes(OUTSIDE));
+	assert.equal(collect(dir).totals.total, EXPECTED_TOTALS.total);
+});
+
+test("R1.1 (0015) a linked subagents directory is not read", (t) => {
+	const dir = copyFixtures(t);
+	mkdirSync(join(dir, SESSION_C));
+	symlinkSync(outsideAgents(t, ["x"]), join(dir, SESSION_C, "subagents"));
+	const root = repo(t);
+	for (const text of everything(dir, root, t)) assert.ok(!text.includes(OUTSIDE));
+	assert.equal(collect(dir).totals.total, EXPECTED_TOTALS.total);
+});
+
+test("R1.1 (0015) a linked directory below subagents is not read", (t) => {
+	const dir = copyFixtures(t);
+	symlinkSync(outsideAgents(t, ["x", "y"]), join(dir, SESSION_A, "subagents", "linked-dir"));
+	const root = repo(t);
+	for (const text of everything(dir, root, t)) assert.ok(!text.includes(OUTSIDE));
+	assert.equal(collect(dir).totals.total, EXPECTED_TOTALS.total);
+});
+
+function withLinkedWorkflows(t) {
+	const dir = copyFixtures(t);
+	const out = join(tmp(t, "aria-outside-"), "workflows");
+	mkdirSync(out, { recursive: true });
+	for (const id of ["wf1", "wf2", "wf3"]) writeJson(join(out, `${id}.json`), { workflowName: OUTSIDE });
+	rmSync(join(dir, SESSION_A, "workflows"), { recursive: true, force: true });
+	symlinkSync(out, join(dir, SESSION_A, "workflows"));
+	return dir;
+}
+
+test("R1.2 R1.3 (0015) a linked <session>/workflows directory gives `unknown` and the warning, never the outside name", (t) => {
+	const dir = withLinkedWorkflows(t);
+	const root = repo(t);
+	const result = collect(dir);
+	for (const text of everything(dir, root, t)) assert.ok(!text.includes(OUTSIDE), "outside name leaked");
+	const names = result.rows.map((row) => row.name);
+	assert.ok(names.some((name) => name.startsWith("workflow unknown / ")), "workflow name is unknown");
+	assert.ok(!names.some((name) => name.startsWith("workflow aria-execute")));
+	const warnings = result.warnings.join("\n");
+	for (const file of ["wf1.json", "wf2.json"]) assert.ok(warnings.includes(file), `a warning names ${file}`);
+	assert.equal(result.totals.total, EXPECTED_TOTALS.total, "tokens still counted");
+});
+
+test("R1.3 (0015) the CLI lists the workflow warning on stderr for a linked workflows directory", (t) => {
+	const dir = withLinkedWorkflows(t);
+	const result = aria(["usage", RUN, "--sessions-dir", dir], repo(t), t);
+	assert.equal(result.code, 0, result.stderr);
+	assert.ok(result.stderr.includes("wf1.json"));
+	assert.ok(!result.stdout.includes(OUTSIDE) && !result.stderr.includes(OUTSIDE));
+});
+
+test("R1.4 (0015) a sessions directory reached through a link gives the same rows and totals", (t) => {
+	const dir = copyFixtures(t);
+	const link = join(tmp(t, "aria-link-"), "linked-sessions");
+	symlinkSync(dir, link);
+	const direct = aria(["usage", RUN, "--sessions-dir", dir, "--json"], repo(t), t);
+	const linked = aria(["usage", RUN, "--sessions-dir", link, "--json"], repo(t), t);
+	assert.equal(linked.code, 0, linked.stderr);
+	const a = JSON.parse(direct.stdout);
+	const b = JSON.parse(linked.stdout);
+	assert.deepEqual(b.rows, a.rows);
+	assert.deepEqual(b.totals, a.totals);
+	assert.deepEqual(b.totals, EXPECTED_TOTALS);
+});
+
+// --- R2: code spans ----------------------------------------------------------
+
+function rowFor(name) {
+	const totals = Object.fromEntries(COLUMNS.map((column) => [column, 1]));
+	const result = { rows: [{ name, ...totals }], totals, sessions: [], skipped: {}, warnings: [] };
+	return renderTable(result).split("\n").filter((line) => line.startsWith("|"));
+}
+
+const cells = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((cell) => cell.trim());
+
+test("R2.1 (0015) names that GitHub would render are each inside a code span", () => {
+	for (const name of ["@login", "[text](https://example.invalid)", "<img src=x>", "#123", "![i](https://example.invalid/x.png)"]) {
+		assert.equal(cells(rowFor(name)[2])[0], `\`${name}\``, name);
+	}
+});
+
+test("R2.2 (0015) a name with backticks gets a delimiter one longer than its longest run", () => {
+	assert.equal(cells(rowFor("a`b")[2])[0], "``a`b``");
+	assert.equal(cells(rowFor("a``b`c")[2])[0], "```a``b`c```");
+	assert.equal(cells(rowFor("x ```` y ` z")[2])[0], "`````x ```` y ` z`````");
+});
+
+test("R2.3 (0015) a name that begins or ends with a backtick gets a space inside each delimiter", () => {
+	assert.equal(cells(rowFor("`x")[2])[0], "`` `x ``");
+	assert.equal(cells(rowFor("x`")[2])[0], "`` x` ``");
+	assert.equal(cells(rowFor("`")[2])[0], "`` ` ``");
+	assert.equal(cells(rowFor("``x``")[2])[0], "``` ``x`` ```");
+});
+
+test("R2.4 (0015) escaping stays inside the code span and every row keeps seven cells", () => {
+	const names = ["a|b", "a\\b", "a\\|b", "x\u0007y\nz", "tail\\", "`|`", "u v", "a\u001b[31m‮b"];
+	for (const name of names) {
+		for (const line of rowFor(name)) assert.equal(cells(line).length, 7, `${JSON.stringify(name)}: ${line}`);
+		const row = rowFor(name)[2];
+		const forbidden = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2028\\u2029]");
+		assert.ok(!forbidden.test(row), "no raw control or line separator");
+	}
+	assert.ok(rowFor("a|b")[2].includes("`a\\|b`"));
+	assert.ok(rowFor("a\\b")[2].includes("`a\\\\b`"));
+	assert.ok(rowFor("x\u0007y")[2].includes("`x\\u0007y`"));
+});
+
+test("R2.5 (0015) the Total row's label stays the plain word Total", () => {
+	const lines = rowFor("@login");
+	assert.ok(lines.at(-1).startsWith("| Total |"));
+	assert.ok(!lines.at(-1).includes("`"));
+});
+
+// --- R3: branch-only output, only the table on stdout ------------------------
+
+// The fixtures plus a session of another branch: a non-JSON line, assistant
+// lines of another branch, and agent files with no .meta.json or workflow file.
+function withOtherBranch(t) {
+	const dir = copyFixtures(t);
+	const other = (id) => assistantLine(id, { ...GOOD_USAGE }, { gitBranch: "other-branch" });
+	writeFileSync(join(dir, `${SESSION_C}.jsonl`), `not json\n${other("msg_c1")}\n`);
+	const agents = join(dir, SESSION_C, "subagents");
+	mkdirSync(join(agents, "workflows", "wfX"), { recursive: true });
+	writeFileSync(join(agents, "agent-z.jsonl"), `not json either\n${other("msg_c2")}\n`);
+	writeFileSync(join(agents, "workflows", "wfX", "agent-wz.jsonl"), `${other("msg_c3")}\n`);
+	return dir;
+}
+
+test("R3.1 (0015) a session with no counted message is not in sessions", (t) => {
+	const dir = withOtherBranch(t);
+	const result = collect(dir);
+	assert.ok(!result.sessions.includes(SESSION_C));
+	assert.deepEqual(result.sessions, [SESSION_A, SESSION_B]);
+	const root = repo(t);
+	aria(["usage", RUN, "--sessions-dir", dir], root, t);
+	assert.ok(!readFileSync(usageJsonPath(root), "utf8").includes(SESSION_C));
+	const json = aria(["usage", RUN, "--sessions-dir", dir, "--json"], root, t);
+	assert.ok(!json.stdout.includes(SESSION_C));
+});
+
+test("R3.2 (0015) skipped lines are reported only for files with a counted message", (t) => {
+	const dir = withOtherBranch(t);
+	const result = collect(dir);
+	assert.ok(!JSON.stringify(result.skipped).includes(SESSION_C));
+	assert.ok(JSON.stringify(result.skipped).includes(SESSION_A), "a file with a counted message keeps its count");
+	const root = repo(t);
+	const cli = aria(["usage", RUN, "--sessions-dir", dir], root, t);
+	assert.ok(!(cli.stdout + cli.stderr + readFileSync(usageJsonPath(root), "utf8")).includes(SESSION_C));
+});
+
+test("R3.3 (0015) warnings name only files read to attribute a counted message", (t) => {
+	const dir = withOtherBranch(t);
+	const warnings = collect(dir).warnings.join("\n");
+	for (const file of ["agent-z", "agent-wz", "wfX", SESSION_C]) assert.ok(!warnings.includes(file), file);
+	assert.ok(warnings.includes("agent-a2.meta.json"), "a counted message's file still warns");
+});
+
+test("R3.4 R3.5 (0015) stdout is only the table; the lists go to stderr; exit 0", (t) => {
+	const dir = copyFixtures(t);
+	const result = aria(["usage", RUN, "--sessions-dir", dir], repo(t), t);
+	assert.equal(result.code, 0, result.stderr);
+	const lines = result.stdout.split("\n").filter((line) => line !== "");
+	assert.equal(lines.length, 2 + EXPECTED.length + 1, "header, separator, rows, Total");
+	for (const line of lines) assert.ok(line.startsWith("|"), `not a table line: ${line}`);
+	assert.ok(!/Skipped lines|Warnings/.test(result.stdout));
+	assert.ok(!result.stdout.includes(".meta.json") && !result.stdout.includes(SESSION_A));
+	assert.ok(result.stderr.includes("Skipped lines"));
+	assert.ok(result.stderr.includes(`${SESSION_A}.jsonl`));
+	assert.ok(result.stderr.includes("Warnings"));
+	assert.ok(result.stderr.includes("agent-a2.meta.json"));
+	assert.ok(!result.stdout.includes(MARKER) && !result.stderr.includes(MARKER));
+});
+
+test("R3.4 (0015) renderTable returns only the table", () => {
+	const text = renderTable(collect(FIXTURES));
+	assert.ok(!/Skipped lines|Warnings|\.meta\.json/.test(text));
+	for (const line of text.split("\n").filter((l) => l !== "")) assert.ok(line.startsWith("|"));
+});
+
+test("R3.4 (0015) without Skipped lines or Warnings, stderr stays empty", (t) => {
+	const dir = sessionsWith(t, [counted("msg_clean")]);
+	const result = aria(["usage", RUN, "--sessions-dir", dir], repo(t), t);
+	assert.equal(result.code, 0, result.stderr);
+	assert.equal(result.stderr, "");
+	assert.ok(result.stdout.startsWith("| name |"));
+});
+
+test("R3.3 (0015) --json keeps printing rows, totals and the counted sessions", (t) => {
+	const dir = copyFixtures(t);
+	const result = aria(["usage", RUN, "--sessions-dir", dir, "--json"], repo(t), t);
+	assert.equal(result.code, 0, result.stderr);
+	const printed = JSON.parse(result.stdout);
+	assert.deepEqual(printed.totals, EXPECTED_TOTALS);
+	assert.deepEqual(printed.sessions, [SESSION_A, SESSION_B]);
+});
+
+// SEC-0015-P4: names with control and bidi characters stay escaped on stderr.
+test("SEC-0015-P4 control and bidi characters in a file name are escaped in the lists on stderr", (t) => {
+	const bad = "eeeeeeee-\u001b‮";
+	const dir = join(tmp(t), "sessions");
+	mkdirSync(join(dir, bad, "subagents"), { recursive: true });
+	writeFileSync(join(dir, `${bad}.jsonl`), `not json\n${counted("msg_p4a")}\n`);
+	writeFileSync(join(dir, bad, "subagents", "agent-q.jsonl"), `${counted("msg_p4b")}\n`);
+	const result = aria(["usage", RUN, "--sessions-dir", dir], repo(t), t);
+	assert.equal(result.code, 0, result.stderr);
+	const all = result.stdout + result.stderr;
+	assert.ok(!all.includes("\u001b") && !all.includes("‮"), "no raw control or bidi character");
+	assert.ok(result.stderr.includes("Skipped lines") && result.stderr.includes("Warnings"));
+	const escaped = result.stderr.split("\n").filter((line) => line.includes("\\u001b") && line.includes("\\u202e"));
+	assert.ok(escaped.length >= 2, "the Skipped lines and the Warnings lists both show the escapes");
 });

@@ -35,7 +35,7 @@ import {
 	observeCommand,
 } from "../lib/run-controller.mjs";
 import { retroJson, retroReport, retroText } from "../lib/retro.mjs";
-import { collectUsage, logFiles, renderTable, sessionsDir } from "../lib/token-usage.mjs";
+import { collectUsage, logFiles, renderNotes, renderTable, sessionsDir } from "../lib/token-usage.mjs";
 import { renderRunStatus } from "../lib/experience/run-status.mjs";
 import { manualGate } from "../lib/push-gate.mjs";
 import { escapeControl, jsonText } from "../lib/terminal-text.mjs";
@@ -750,7 +750,11 @@ function usage(ctx, [runId]) {
 		return 1;
 	}
 	if (ctx.json) ctx.out.stdout(jsonText(saved));
-	else ctx.out.stdout(renderTable(result));
+	else {
+		ctx.out.stdout(renderTable(result));
+		const notes = renderNotes(result);
+		if (notes !== "") ctx.out.stderr(notes);
+	}
 	return 0;
 }
 
