@@ -8,8 +8,9 @@
   reason (#88).
 - Security: a carried entry must match a completion the source run recorded
   (#80). `run create` and `run plan` are refused to subagents other than the
-  `aria-plan` controller, and `aria usage` to every subagent (#89, #70 item
-  3).
+  plugin's `controller` agent (every workflow control step), and `aria
+  usage` to every subagent, also behind options, shell prefixes, subshells
+  or `xargs` (#89, #70 item 3).
 
 ## 0.2.5 — 2026-12-08
 

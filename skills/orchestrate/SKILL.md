@@ -99,7 +99,8 @@ aria run plan <run-id> --json
 ```
 
 Only the main session runs `run create` and `run plan`, with one exception:
-the plugin's `aria-plan` controller subagent. The tool guard refuses both
+the plugin's `controller` agent, which runs every workflow control step
+(`aria-plan`, `aria-execute` and `aria-review`). The tool guard refuses both
 commands to every other subagent, and `aria usage` to every subagent.
 
 `run plan` returns `approval_prefix` (12 hex of the plan digest) and

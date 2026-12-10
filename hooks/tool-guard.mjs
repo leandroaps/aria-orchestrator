@@ -520,26 +520,82 @@ const LEAD_ONLY_RUN = /\b(aria|aria\.mjs)\b[^\n]*\brun\s+(record-approval|resume
 
 const CONTROLLER_TYPE = "aria-orchestrator:controller";
 
-// The aria subcommands a command line runs (R4.7, R4.8): heredoc bodies
-// dropped, line continuations joined, one list per segment whose program is
-// `aria`, `aria.mjs` or `node aria.mjs`. A word that is only an argument of
-// another program (`grep 'run plan'`) is not a subcommand.
+// The options of `bin/aria.mjs` that take a value (`OPTIONS`, type
+// "string"): their value is not a subcommand (`aria --root . run plan`).
+// test/tool-guard.test.mjs keeps this list equal to the CLI's.
+export const ARIA_VALUE_OPTIONS = new Set([
+	"base", "carry", "category", "checks", "event", "files", "from", "head",
+	"manual", "pr", "reason", "repro", "requirement", "root", "sessions-dir",
+]);
+
+// Where one shell command ends and another starts, for this reader: lists,
+// pipes, background `&`, subshells, groups and command substitution.
+const COMMAND_BREAK = /\|\||&&|;|\||&|\n|\$\(|[(){}`]/;
+
+// The positional words after an `aria` program word: options, `--opt=value`
+// and the value of a value-taking option are dropped; after `--` every word
+// is positional, as for `parseArgs`.
+function ariaPositionals(tokens) {
+	const words = [];
+	let optionsEnded = false;
+	for (let index = 0; index < tokens.length; index += 1) {
+		const token = tokens[index];
+		if (!optionsEnded && token === "--") {
+			optionsEnded = true;
+			continue;
+		}
+		if (!optionsEnded && token.startsWith("-") && token !== "-") {
+			const name = token.replace(/^--?/, "");
+			if (!name.includes("=") && ARIA_VALUE_OPTIONS.has(name)) index += 1;
+			continue;
+		}
+		words.push(token);
+	}
+	return words;
+}
+
+// Words a shell skips before the program it runs.
+const SHELL_LEAD_WORDS = new Set(["!", "if", "then", "else", "elif", "do", "while", "until", "time", "nohup", "exec", "command", "builtin", "sudo"]);
+// Programs that run another program named among their own arguments. When
+// one of these is the program, any `aria` word after it is taken as the
+// program it runs (`env -i aria …`, `xargs -I {} aria …`, `node --title x
+// bin/aria.mjs …`).
+const WRAPPER_PROGRAMS = new Set(["env", "nice", "timeout", "xargs", "stdbuf", "caffeinate", "node", "nodejs", "npx", "bunx"]);
+
+const isAriaWord = (token) => {
+	const name = token.split("/").at(-1);
+	return name === "aria" || name === "aria.mjs";
+};
+
+// The aria subcommands a command line runs (R4.7, R4.8, SEC-0014-F1):
+// heredoc bodies dropped, line continuations joined, the line cut at every
+// command break (`&`, subshells and groups included), each piece tokenised
+// with the quotes dropped. In a piece, assignments (`FOO=1`), `!`, reserved
+// words and `time`/`nohup`/`exec`/`command` are skipped to reach the
+// program. The program is `aria`, or a wrapper with an `aria` word among its
+// arguments. Anything else (`echo aria usage`, `grep 'run plan'`) runs
+// another program and is not a subcommand (R4.8).
 function ariaSubcommands(fullCommand) {
 	const command = withoutHeredocBodies(fullCommand).replace(/\\\r?\n/g, " ");
 	const found = [];
-	for (const segment of command.split(/\|\||&&|;|\||\n/)) {
-		const tokens = shellTokens(segment.trim());
+	for (const piece of command.split(COMMAND_BREAK)) {
+		const tokens = shellTokens(piece.trim());
 		let index = 0;
-		if (tokens[0] === "node" || tokens[0] === "nodejs") {
-			index = tokens.findIndex((token, at) => at > 0 && !token.startsWith("-"));
-			if (index < 0) continue;
+		while (index < tokens.length && (/^\w+=/.test(tokens[index]) || SHELL_LEAD_WORDS.has(tokens[index]))) index += 1;
+		const program = tokens[index];
+		if (program === undefined) continue;
+		if (isAriaWord(program)) {
+			found.push(ariaPositionals(tokens.slice(index + 1)));
+			continue;
 		}
-		const program = (tokens[index] ?? "").split("/").at(-1);
-		if (program !== "aria" && program !== "aria.mjs") continue;
-		found.push(tokens.slice(index + 1).filter((token) => !token.startsWith("-")));
+		if (!WRAPPER_PROGRAMS.has(program.split("/").at(-1))) continue;
+		const at = tokens.findIndex((token, position) => position > index && isAriaWord(token));
+		if (at >= 0) found.push(ariaPositionals(tokens.slice(at + 1)));
 	}
 	return found;
 }
+
+const LEAD_ONLY_RUN_WORDS = new Set(["record-approval", "resume", "recover-lock", "cancel", "select"]);
 
 function subagentRunStateProblem(root, cwd, tool, input, path, agentType) {
 	if (WRITE_TOOLS.includes(tool)) {
@@ -551,9 +607,13 @@ function subagentRunStateProblem(root, cwd, tool, input, path, agentType) {
 		return "run record-approval, resume, recover-lock, cancel and select belong to the main session";
 	}
 	for (const words of ariaSubcommands(command)) {
+		// The same lead-only commands, in the forms the text pattern misses.
+		if (words[0] === "run" && LEAD_ONLY_RUN_WORDS.has(words[1])) {
+			return "run record-approval, resume, recover-lock, cancel and select belong to the main session";
+		}
 		if (words[0] === "usage") return "aria usage belongs to the main session";
 		if (words[0] === "run" && (words[1] === "create" || words[1] === "plan") && agentType !== CONTROLLER_TYPE) {
-			return "run create and run plan belong to the main session (and the plan controller)";
+			return "run create and run plan belong to the main session (and the plugin's controller agent)";
 		}
 	}
 	for (const target of bashWriteTargets(command)) {

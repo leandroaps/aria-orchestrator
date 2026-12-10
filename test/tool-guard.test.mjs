@@ -5,11 +5,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { resolveCommonDir } from "../lib/approval-registry.mjs";
-import { decide, decideStop } from "../hooks/tool-guard.mjs";
+import { ARIA_VALUE_OPTIONS, decide, decideStop } from "../hooks/tool-guard.mjs";
 import { SPEC, workspace, writeFile } from "./helpers/workspace.mjs";
 
 const HOOK = fileURLToPath(new URL("../hooks/tool-guard.mjs", import.meta.url));
@@ -495,4 +496,71 @@ test("R4.8 (0014): run plan, run create or usage as an argument of another progr
 	for (const command of commands) {
 		assert.equal(reasonOf(root, bash(command, general)), null, command);
 	}
+});
+
+test("R4.9 (0014), SEC-0014-F1: options with a value, shell prefixes, subshells, groups, & and xargs do not get around R4.1 and R4.3", (t) => {
+	const root = workspace(t);
+	const forms = [
+		`aria --root . run plan ${RUN}`,
+		`aria run --root . plan ${RUN}`,
+		`aria --root . usage ${RUN}`,
+		`aria --root=. run plan ${RUN}`,
+		`node bin/aria.mjs --root . run create ${SPEC}`,
+		`node --title x bin/aria.mjs run plan ${RUN}`,
+		`true & aria run plan ${RUN}`,
+		`(aria run plan ${RUN})`,
+		`{ aria run plan ${RUN}; }`,
+		`echo $(aria usage ${RUN})`,
+		`echo \`aria usage ${RUN}\``,
+		`env aria run plan ${RUN}`,
+		`env -i FOO=1 aria run plan ${RUN}`,
+		`FOO=1 aria run plan ${RUN}`,
+		`time aria run plan ${RUN}`,
+		`nohup aria run plan ${RUN}`,
+		`command aria usage ${RUN}`,
+		`echo ${RUN} | xargs aria run plan`,
+		`echo ${RUN} | xargs -I {} aria run plan {}`,
+		`timeout 60 aria usage ${RUN}`,
+		`npx aria run create ${SPEC}`,
+		`! aria run plan ${RUN}`,
+		`if true; then aria run plan ${RUN}; fi`,
+		`aria -- run plan ${RUN}`,
+	];
+	for (const command of forms) {
+		const reason = reasonOf(root, bash(command, general));
+		assert.ok(reason, `general-purpose: ${JSON.stringify(command)} was allowed`);
+		assert.match(reason, /main session/, command);
+	}
+});
+
+test("R4.10 (0014), SEC-0014-F1: the lead-only run commands are denied in the same forms", (t) => {
+	const root = workspace(t);
+	for (const command of [`aria run 'cancel' ${RUN} --reason x`, `aria --root . run cancel ${RUN}`, `env aria run "record-approval" ${RUN}`]) {
+		assert.ok(reasonOf(root, bash(command, controller)), `controller: ${JSON.stringify(command)}`);
+	}
+});
+
+test("R4.8, R4.9 (0014), SEC-0014-F1: reading the CLI or naming it as data is not denied on this account", (t) => {
+	const root = workspace(t);
+	const commands = [
+		"grep -n usage bin/aria.mjs",
+		"git diff bin/aria.mjs lib/run-state.mjs",
+		`aria run status ${RUN} --json`,
+		`aria --root . run status ${RUN}`,
+		`node bin/aria.mjs validate graph ${SPEC}`,
+		"echo aria run plan",
+		`aria run status ${RUN} && echo 'run plan & usage'`,
+	];
+	for (const command of commands) {
+		const reason = reasonOf(root, bash(command, general));
+		assert.ok(reason === null || !/main session/.test(reason), `${command}: ${reason}`);
+	}
+});
+
+test("R4.9 (0014), SEC-0014-F1: the guard's value-taking options are the CLI's", () => {
+	const source = readFileSync(fileURLToPath(new URL("../bin/aria.mjs", import.meta.url)), "utf8");
+	const block = source.slice(source.indexOf("const OPTIONS = {"), source.indexOf("};", source.indexOf("const OPTIONS = {")));
+	const strings = [...block.matchAll(/^\s*"?([\w-]+)"?: \{ type: "string"/gm)].map((match) => match[1]).sort();
+	assert.ok(strings.length > 0);
+	assert.deepEqual([...ARIA_VALUE_OPTIONS].sort(), strings);
 });

@@ -104,7 +104,7 @@ The reasons, in check order:
 |---|---|
 | `source run has no approved plan` | `approvedSourcePlan` returned null |
 | `git tree unreadable` | `snapshotTree`/`rev-parse HEAD^{tree}` failed or not a tree id |
-| `task changed since the source plan` | absent from the source plan, or another `node_digest` |
+| `task changed since the source plan` | absent from the source plan, or another `node_digest`; or, once the task is known to be completed in the source, another `body` |
 | `task has no verification` | `node.verification` empty |
 | `not completed in the source run` | state not `completed`, invalid `end_tree`, or no `task_completed` (or, for a carried source task, not on the source's carried list) |
 | `empty delta` | no changed files |
@@ -137,9 +137,12 @@ state.
 - **Alternative: key the approved plans by digest
   (`approved-plans/<digest>.json`).** Rejected. Only the approval the
   manifest records counts, so one file that is replaced with it is enough.
-- **Residual: obfuscated invocations** (variables, `eval`, aliases,
-  command substitution). Quoting, options before the subcommand and line
-  continuations are covered by R4.7 (SEC-0014-P1). The guard is textual, so a subagent can still get around it. The
+- **Residual: obfuscated invocations** (variables, `eval`, aliases, a
+  wrapper the guard does not list). Quoting, options before the subcommand
+  and line continuations are covered by R4.7 (SEC-0014-P1); value-taking
+  options, prefixes, wrappers, subshells, groups, command substitution and
+  `&` by R4.9 (SEC-0014-F1, fixed by the Lead after the run). The guard's
+  list of value-taking options is pinned to the CLI's `OPTIONS` by a test. The guard is textual, so a subagent can still get around it. The
   effect is limited: for `run plan`, the approved plan is now safe (R1) and
   an approval still needs the owner's click; for `usage`, the output is a
   token table and `usage.json`, which no gate reads.
@@ -147,6 +150,14 @@ state.
   only one today is `aria-plan`'s controller step, which passes
   `agentType: "aria-orchestrator:controller"` (`workflows/aria-plan.js`). The
   R4.2 test pins the exemption for that exact type.
+- **Shipped check order** (SEC-0014-F3): the `body` comparison runs after
+  the completion check, so a task both changed and never completed reports
+  `not completed in the source run`. `carriedEntryProblem` compares
+  `node_digest` only: a carried entry was built by `carriedTasks`, which
+  already compared the body.
+- **Write order** (SEC-0014-F4): `recordApproval` writes
+  `approved-plan.json` before the manifest says `approved` (fixed by the
+  Lead after the run), so a failed write leaves the run unapproved.
 - **Accepted: the controller exemption covers every controller step**
   (SEC-0014-P2). The hook payload names the agent type, not the workflow
   step, and `aria-execute` and `aria-review` also run their control steps

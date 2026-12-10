@@ -89,6 +89,33 @@
   `aria-orchestrator:controller`, not the result of `actorOf` (R4.1).
 - T3: `LEAD_ONLY_RUN` and its message are unchanged (R4.6).
 
+## Manual/external verification
+
+- R4.9, R4.10: added after the run's final security review (SEC-0014-F1)
+  and implemented by the Lead outside the run (next section). Verified by
+  `node --test test/tool-guard.test.mjs`: red against the run's guard, green
+  after the fix.
+
+## Landed outside the run
+
+After the final security review of run 20261209T004016Z-ba2467, the owner
+chose to fix its findings in this pull request, by the Lead, outside the run
+(as for spec 0009 R3 and spec 0011 F2):
+
+- SEC-0014-F1 (Medium) → R4.9, R4.10: `ariaSubcommands` in
+  `hooks/tool-guard.mjs` reaches the program past assignments, `!`,
+  reserved words, prefixes and wrappers, cuts the line at `&`, subshells,
+  groups and command substitution, and skips the value of the CLI's
+  value-taking options; the lead-only run commands go through the same
+  reader. Tests in `test/tool-guard.test.mjs` (red against the run's guard,
+  green after).
+- SEC-0014-F2 (Low): the controller exemption described as every workflow
+  control step in `skills/orchestrate/SKILL.md` and `CHANGELOG.md`.
+- SEC-0014-F3 (Low): the shipped check order recorded in `design.md` §2
+  and §4; no code change.
+- SEC-0014-F4 (Low): `recordApproval` writes `approved-plan.json` before
+  saving the approved manifest.
+
 ## Done criteria
 
 - [ ] `npm test` green.
