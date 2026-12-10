@@ -1,7 +1,7 @@
 # Requirements: token usage per run
 
 **Spec ID:** 0013
-**Status:** Implemented (R1.9 covers linked files, not a linked `<session>/workflows` directory: SEC-0013-F1, left for a follow-up)
+**Status:** Implemented (R1.9 covers linked files, not a linked `<session>/workflows` directory: SEC-0013-F1, F2 and F3 are handled by spec 0015)
 
 ## 1. Summary
 
@@ -89,8 +89,9 @@ the repository root's absolute path with every character other than
   usage; subagent `.meta.json` with `agentType`; workflow files with
   `workflowName`). R1.5 and R2.4 make a change visible instead of silent.
 - The command reads every line in memory but outputs and stores only the
-  fields R3.5 allows. The logs hold the owner's conversations: nothing is
-  sent anywhere, and `.aria/` is git-ignored.
+  fields R3.5 allows. The logs hold the owner's conversations: the table on
+  stdout is meant for the pull request, and the rest of the output stays
+  local; `.aria/` is git-ignored.
 - Tokens spent after `aria usage` runs (adding the table to the pull
   request, the merge) are not in the table it prints; a later run of the
   command includes them.

@@ -1,7 +1,7 @@
 # Design: token usage per run
 
 **Spec ID:** 0013
-**Status:** Implemented (R1.9 covers linked files, not a linked `<session>/workflows` directory: SEC-0013-F1, left for a follow-up)
+**Status:** Implemented (R1.9 covers linked files, not a linked `<session>/workflows` directory: SEC-0013-F1, F2 and F3 are handled by spec 0015)
 
 ## 1. Approach
 
@@ -101,7 +101,7 @@ measured: the command only needs its manifest and the logs.
   seen in specs 0012 and 0013) or `usage` (which writes `usage.json`).
   Approval still needs the owner's click and no gate reads `usage.json`;
   making both lead-only is left to a later engine spec.
-- **Known risks found in the final review (Low, left for a follow-up):**
+- **Known risks found in the final review (Low, handled by spec 0015):**
   SEC-0013-F1: a symbolic link on the `<session>/workflows` directory
   itself is followed, so a `workflowName` from outside the sessions
   directory can reach the table (needs write access to `~/.claude`).
