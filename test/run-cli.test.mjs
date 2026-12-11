@@ -1521,7 +1521,8 @@ for (const path of ["aria**", "aria.config.json**", "ARIA**", "Aria.Config.**", 
 		const root = workspace(t, { tasks: leadTasksWithPath(path) });
 		const refused = run(root, ["create", SPEC]);
 		assert.notEqual(refused.code, 0, refused.stdout);
-		assert.ok((refused.stdout + refused.stderr).includes(`"${path}"`), refused.stdout + refused.stderr);
+		const { problems } = refused.json();
+		assert.ok(Array.isArray(problems) && problems.some((problem) => problem.includes(`"${path}"`)), refused.stdout + refused.stderr);
 		const runs = join(root, ".aria", "runs");
 		assert.equal(existsSync(runs) ? readdirSync(runs).length : 0, 0);
 	});
