@@ -127,6 +127,56 @@
     - node --check test/run-cli.test.mjs
   ```
 
+- [ ] **T5** Tests for glob forms that reach the config or a sensitive name (`test`) → R2.8, R2.9
+
+  The final security review of run `20261211T114838Z-aa91fd` found two
+  gaps in the sensitive-set rule, now R2.8 and R2.9 (SEC-0016-F1, F2). Add failing tests to
+  `test/validate.test.mjs` and `test/run-cli.test.mjs` only:
+
+  - SEC-0016-F1: a `lead` path whose glob can match `aria.config.json`
+    is refused by `aria validate graph` and by `aria run plan`: `aria**`,
+    `aria.config.json**`, `ARIA**`, `Aria.Config.**`. `aria.config.json.md`
+    and `ariadne/**` stay accepted.
+  - SEC-0016-F2: a segment holding `**` is refused when the text before
+    `**`, case-folded, could start `.env` or `.dev.vars`, or could end a
+    `.pem` name: `.e**`, `.E**`, `.dev**`, `app/.en**`, `key.pe**`,
+    `KEY.PE**`, `certs/key.p**`. `.github/**`, `.eslintrc**` and
+    `docs/**` stay accepted.
+
+  Record the red run in the handoff. Change no existing test.
+
+  ```yaml task-meta
+  id: T5
+  depends_on: [T1, T4]
+  allowed_paths:
+    - test/validate.test.mjs
+    - test/run-cli.test.mjs
+  verification:
+    - node --check test/validate.test.mjs
+    - node --check test/run-cli.test.mjs
+  ```
+
+- [ ] **T6** Glob-aware config and segment checks (`engine`) → R2.8, R2.9
+
+  In `lib/execution-graph.mjs` only. Refuse a `lead` path when
+  `path === CONFIG_FILE` or `pathFitsTerritory(CONFIG_FILE, [path])`,
+  both case-folded (SEC-0016-F1). For a segment holding `**`, take the
+  case-folded text before `**`. Refuse it when `.env` or `.dev.vars`
+  starts with that text, or that text starts with one of them, or when
+  that text ends with a prefix of `.pem` that begins with `.p`
+  (SEC-0016-F2). `.eslintrc**` must stay accepted. Make T5's tests
+  green without editing them.
+
+  ```yaml task-meta
+  id: T6
+  depends_on: [T3, T5]
+  allowed_paths:
+    - lib/execution-graph.mjs
+  verification:
+    - node --test test/validate.test.mjs test/run-cli.test.mjs
+    - npm test
+  ```
+
 ## Lead checks before accepting
 
 - T1: run the new tests on T1's tree. The red run fails on assertions,

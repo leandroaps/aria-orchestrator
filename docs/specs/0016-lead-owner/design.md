@@ -55,8 +55,13 @@ narrow the task.
 
 **Sensitive set (R2.4; SEC-0016-P1, P6).** A constant `LEAD_SENSITIVE`
 in `lib/execution-graph.mjs`: `.aria/**`, `.git/**`, `.claude/**` and
-`node_modules/**`, and the file `aria.config.json` (`CONFIG_FILE`),
-compared with `globsOverlap`. `.claude/**` covers every
+`node_modules/**`, and the file `aria.config.json` (`CONFIG_FILE`).
+The directories are compared with `globsOverlap`. The config is refused
+when the path equals it or, as a glob, fits it
+(`pathFitsTerritory(CONFIG_FILE, [path])`), so `aria**` is refused
+(SEC-0016-F1, T6). A segment holding `**` is refused when the text
+before `**` could still grow into `.env`, `.dev.vars` or a `.pem` name
+(`.e**`, `key.pe**`; SEC-0016-F2, T6). `.claude/**` covers every
 `CONTROL_FILES` path, and a test asserts that each value of
 `CONTROL_FILES` is refused, so a new control file outside `.claude/`
 fails that test until it is added. Then a check on **every** segment,
