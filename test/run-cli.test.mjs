@@ -1487,7 +1487,7 @@ test("R4.3 (0016): a handoff that names a changed file outside the lead task's p
 	assert.equal(refused.code, 1, refused.stdout);
 	assert.equal(refused.json().ok, false);
 	assert.ok(
-		refused.json().findings.some((finding) => /changed file "src\/lib\/extra\.txt" is outside the allowed_paths of T1/.test(finding)),
+		refused.json().findings.some((finding) => /change outside the allowed_paths of T1: src\/lib\/extra\.txt/.test(finding)),
 		refused.json().findings.join(" | "),
 	);
 	assert.notEqual(refused.json().verification?.passed, true);
@@ -1509,5 +1509,5 @@ test("R4.3 (0016): the handoff of a lead task must come from agent lead", async 
 	writeFile(root, ".github/workflows/ci.yml", "name: ci\n");
 	const refused = run(root, ["accept", runId, "T1", handoff(root, "t1-lead.json", { ...HANDOFF_LEAD, agent: "backend" })]);
 	assert.equal(refused.code, 1, refused.stdout);
-	assert.ok(refused.json().findings.some((finding) => /differs from the task's owner in the graph \("lead"\)/.test(finding)), refused.json().findings.join(" | "));
+	assert.ok(refused.json().findings.some((finding) => /handoff\.agent "backend" differs from the owner "lead"/.test(finding)), refused.json().findings.join(" | "));
 });
