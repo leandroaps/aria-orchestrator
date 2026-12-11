@@ -77,12 +77,18 @@
   As in `design.md` §1. Make T1's tests green without editing them. A
   test that looks wrong goes back to `test`. In `hooks/tool-guard.mjs`
   change only `actorOf` (R4.5) and the node filter in `actorTerritory`
-  (R4.6). Do not touch `acceptCommand` or
+  (R4.6).
+
+  Run `20261210T223728Z-24773d` blocked on two T1 assertions (see T4)
+  after T3's implementation was complete. That implementation is kept
+  at `.aria/handoffs/0016-T3-attempt.patch`. Apply it with
+  `git apply .aria/handoffs/0016-T3-attempt.patch`, then check it
+  against this task and the Lead checks before handing off. Do not touch `acceptCommand` or
   `workflows/`.
 
   ```yaml task-meta
   id: T3
-  depends_on: [T1, T2]
+  depends_on: [T1, T2, T4]
   allowed_paths:
     - lib/execution-graph.mjs
     - lib/validate.mjs
@@ -93,6 +99,32 @@
   verification:
     - node --test test/validate.test.mjs test/run-state.test.mjs test/config.test.mjs test/config-schema.test.mjs test/tool-guard.test.mjs test/run-cli.test.mjs
     - npm test
+  ```
+
+- [ ] **T4** Align the two R4.3 accept assertions with `aria run accept`'s findings (`test`) → R4.3
+
+  Run `20261210T223728Z-24773d` blocked here. Two tests in
+  `test/run-cli.test.mjs` call `aria run accept` but expect the wording
+  of `aria validate handoff` (`handoffOwnershipFindings` in
+  `lib/validate.mjs`). Change only these two regexes:
+
+  - "a handoff that names a changed file outside the lead task's paths
+    is refused": match
+    `change outside the allowed_paths of T1: src/lib/extra.txt`.
+  - "the handoff of a lead task must come from agent lead": match
+    `handoff.agent "backend" differs from the owner "lead"`.
+
+  Both texts come from `lib/run-controller.mjs` and `lib/run-evidence.mjs`,
+  are the same for every owner, and are not changed by this spec. Change
+  nothing else in the file.
+
+  ```yaml task-meta
+  id: T4
+  depends_on: [T1]
+  allowed_paths:
+    - test/run-cli.test.mjs
+  verification:
+    - node --check test/run-cli.test.mjs
   ```
 
 ## Lead checks before accepting
