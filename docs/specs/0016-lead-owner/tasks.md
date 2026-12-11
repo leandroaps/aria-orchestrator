@@ -88,7 +88,7 @@
 
   ```yaml task-meta
   id: T3
-  depends_on: [T1, T2, T4]
+  depends_on: [T1, T2, T4, T6]
   allowed_paths:
     - lib/execution-graph.mjs
     - lib/validate.mjs
@@ -167,14 +167,39 @@
   (SEC-0016-F2). `.eslintrc**` must stay accepted. Make T5's tests
   green without editing them.
 
+  Run `20261211T134213Z-6ce13e` refused this task only on a T5 assertion
+  (see T7) after the implementation was complete. It is kept at
+  `.aria/handoffs/0016-T6-attempt.patch`. Apply it with
+  `git apply .aria/handoffs/0016-T6-attempt.patch` and check it against
+  this task before handing off. T6 does not depend on T3 and does not
+  run the whole suite: T3's implementation is committed (d76003b), and
+  T3, which depends on T6, reruns `npm test` after it.
+
   ```yaml task-meta
   id: T6
-  depends_on: [T3, T5]
+  depends_on: [T5, T7]
   allowed_paths:
     - lib/execution-graph.mjs
   verification:
     - node --test test/validate.test.mjs test/run-cli.test.mjs
-    - npm test
+  ```
+
+- [ ] **T7** Read the refused path from `run create`'s JSON, not the raw text (`test`) → R2.9
+
+  Run `20261211T134213Z-6ce13e` stopped here. The R2.9 refusal tests in
+  `test/run-cli.test.mjs` look for `"<path>"` in stdout, but the output
+  is JSON, where the quotes are escaped (`\"aria**\"`). Parse stdout and
+  assert that some entry of `problems` includes the path, quoted as the
+  graph check writes it (`lead path "aria**"`). Change nothing else in
+  the file.
+
+  ```yaml task-meta
+  id: T7
+  depends_on: [T5]
+  allowed_paths:
+    - test/run-cli.test.mjs
+  verification:
+    - node --check test/run-cli.test.mjs
   ```
 
 ## Lead checks before accepting
