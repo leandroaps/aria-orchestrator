@@ -1511,3 +1511,26 @@ test("R4.3 (0016): the handoff of a lead task must come from agent lead", async 
 	assert.equal(refused.code, 1, refused.stdout);
 	assert.ok(refused.json().findings.some((finding) => /handoff\.agent "backend" differs from the owner "lead"/.test(finding)), refused.json().findings.join(" | "));
 });
+
+// --- Spec 0016 R2.8, R2.9: run create refuses globs that reach the config or a sensitive name
+
+const leadTasksWithPath = (path) => LEAD_ONLY_TASKS.replace("    - package.json\n", `    - ${path}\n`);
+
+for (const path of ["aria**", "aria.config.json**", "ARIA**", "Aria.Config.**", ".e**", ".E**", ".dev**", "app/.en**", "key.pe**", "KEY.PE**", "certs/key.p**"]) {
+	test(`R2.9 (0016): run create refuses a lead path "${path}" and names it`, (t) => {
+		const root = workspace(t, { tasks: leadTasksWithPath(path) });
+		const refused = run(root, ["create", SPEC]);
+		assert.notEqual(refused.code, 0, refused.stdout);
+		assert.ok((refused.stdout + refused.stderr).includes(`"${path}"`), refused.stdout + refused.stderr);
+		const runs = join(root, ".aria", "runs");
+		assert.equal(existsSync(runs) ? readdirSync(runs).length : 0, 0);
+	});
+}
+
+for (const path of ["aria.config.json.md", "ariadne/**", ".eslintrc**"]) {
+	test(`R2.9 (0016): run create still accepts a lead path "${path}"`, (t) => {
+		const root = workspace(t, { tasks: leadTasksWithPath(path) });
+		const created = run(root, ["create", SPEC]);
+		assert.equal(created.code, 0, created.stdout + created.stderr);
+	});
+}

@@ -411,3 +411,23 @@ test("run: a new run is valid; damage is reported, never repaired", (t) => {
 test("the fixture config still has the agents these tests rely on", () => {
 	assert.ok(CONFIG.agents.backend && CONFIG.agents.performance && CONFIG.agents.security);
 });
+
+// --- Spec 0016 R2.8: globs that reach the config or a sensitive name ---------------
+
+const GLOB_REFUSED = [
+	// SEC-0016-F1: can match aria.config.json
+	"aria**", "aria.config.json**", "ARIA**", "Aria.Config.**",
+	// SEC-0016-F2: the text before ** can grow into .env, .dev.vars or *.pem
+	".e**", ".E**", ".dev**", "app/.en**", "key.pe**", "KEY.PE**", "certs/key.p**",
+];
+const GLOB_ACCEPTED = ["aria.config.json.md", "ariadne/**", ".github/**", ".eslintrc**", "docs-site/**"];
+
+test("R2.8 (0016): a glob that can match the config or grow into a sensitive name is refused, naming the task and the path", (t) => {
+	const { refused } = leadWorkspace(t);
+	for (const path of GLOB_REFUSED) assert.ok(refused(path).length > 0, `${path} is not refused`);
+});
+
+test("R2.8 (0016): near-miss globs and names stay accepted", (t) => {
+	const { paths } = leadWorkspace(t);
+	for (const path of GLOB_ACCEPTED) assert.deepEqual(paths(path), [], path);
+});
