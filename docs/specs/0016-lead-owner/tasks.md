@@ -1,0 +1,239 @@
+# Tasks: `lead` as a task owner
+
+**Spec ID:** 0016
+**Status:** Draft
+
+- [ ] **T1** Write the failing tests (`test`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R5.1, R5.2, R5.3
+
+  Write the tests in the files listed in `design.md` §5. Fixture specs
+  and configs are built at run time in an `mkdtemp` directory, as the
+  existing tests in those files do. R2.3 covers an overlap with a
+  positive pattern, a `lead` path inside an agent's exclusion
+  (allowed), and the prefix collision of R2.7 (`!docs/CODEOWNERS` with
+  `docs/CODEOWNERS.bak` and `docs/CODEOWNERS/**`, refused). R2.3 and R2.4
+  cover case variants: `.ARIA/**`, `.GIT/hooks/**`, `Aria.config.json`,
+  `Node_modules/**` and `LIB/**` against `engine`. R2.4 covers each entry
+  of the sensitive set, each value of `CONTROL_FILES`, `certs/*.pem` and
+  a bare `**`, with the set written literally in the test, never read
+  from the constant T3 defines (SEC-0016-D4). R2.5 also covers `.aria./**`,
+  `.git /hooks/**` and `a:b`. R2.5 covers `/x`, `./x`, `a//b`, `a/./b`, `a/../b` and
+  `a\\b`. R4.5 sends a payload with `agent_id` and `agent_type` `lead`,
+  then `aria-orchestrator:lead`, while a `lead` task runs, and expects
+  the write inside its `allowed_paths` denied. R4.6 edits a running
+  `lead` task's task-meta to `lib/**` and expects the main session's
+  write there denied. R1.4 fixes the digest of an agents-only fixture plan as a
+  constant computed on the current `main`, before T2.
+
+  R4.1 to R4.4 already hold once a `lead` run can exist. Their tests
+  create the run through the code path that T3 opens, so they fail
+  before T2 only on run creation. Say so in the handoff. Record the red
+  run in the handoff, listing the tests that pass before T2 and T3.
+  (SEC-0016-P7: it is T3, not T2, that opens run creation for `lead`.)
+
+  ```yaml task-meta
+  id: T1
+  depends_on: []
+  allowed_paths:
+    - test/validate.test.mjs
+    - test/run-state.test.mjs
+    - test/config.test.mjs
+    - test/config-schema.test.mjs
+    - test/tool-guard.test.mjs
+    - test/run-cli.test.mjs
+    - test/contracts.test.mjs
+  verification:
+    - node --check test/validate.test.mjs
+    - node --check test/run-state.test.mjs
+    - node --check test/config.test.mjs
+    - node --check test/config-schema.test.mjs
+    - node --check test/tool-guard.test.mjs
+    - node --check test/run-cli.test.mjs
+    - node --check test/contracts.test.mjs
+  ```
+
+- [ ] **T2** Skill wording for `lead` (`content`) → R5.1, R5.2, R5.3
+
+  - `skills/spec/SKILL.md`, the `tasks.md` section: the owner bullet and
+    the `task-meta` bullet, as R5.1 and R5.3 say. Change nothing else in the
+    file.
+  - `skills/orchestrate/SKILL.md`, the steps 5–10 row of the table, as
+    R5.2 says. Change nothing else in the file.
+  - `CHANGELOG.md`: a `### Fixed` entry under `## Unreleased` naming #82.
+
+  ```yaml task-meta
+  id: T2
+  depends_on: [T1]
+  allowed_paths:
+    - skills/spec/SKILL.md
+    - skills/orchestrate/SKILL.md
+    - CHANGELOG.md
+  verification:
+    - node --test test/contracts.test.mjs
+    - node bin/aria.mjs validate contracts
+  ```
+
+- [ ] **T3** Accept `lead` in the graph and reserve the name (`engine`) → R1.1, R1.2, R1.3, R1.4, R2.1, R2.2, R2.3, R2.4, R2.5, R2.6, R2.7, R3.1, R3.2, R4.1, R4.2, R4.3, R4.4, R4.5, R4.6
+
+  As in `design.md` §1. Make T1's tests green without editing them. A
+  test that looks wrong goes back to `test`. In `hooks/tool-guard.mjs`
+  change only `actorOf` (R4.5) and the node filter in `actorTerritory`
+  (R4.6).
+
+  Run `20261210T223728Z-24773d` blocked on two T1 assertions (see T4)
+  after T3's implementation was complete. That implementation is kept
+  at `.aria/handoffs/0016-T3-attempt.patch`. Apply it with
+  `git apply .aria/handoffs/0016-T3-attempt.patch`, then check it
+  against this task and the Lead checks before handing off. Do not touch `acceptCommand` or
+  `workflows/`.
+
+  ```yaml task-meta
+  id: T3
+  depends_on: [T1, T2, T4, T6]
+  allowed_paths:
+    - lib/execution-graph.mjs
+    - lib/validate.mjs
+    - lib/run-state.mjs
+    - lib/config.mjs
+    - hooks/tool-guard.mjs
+    - schema/aria.config.schema.json
+  verification:
+    - node --test test/validate.test.mjs test/run-state.test.mjs test/config.test.mjs test/config-schema.test.mjs test/tool-guard.test.mjs test/run-cli.test.mjs
+    - npm test
+  ```
+
+- [ ] **T4** Align the two R4.3 accept assertions with `aria run accept`'s findings (`test`) → R4.3
+
+  Run `20261210T223728Z-24773d` blocked here. Two tests in
+  `test/run-cli.test.mjs` call `aria run accept` but expect the wording
+  of `aria validate handoff` (`handoffOwnershipFindings` in
+  `lib/validate.mjs`). Change only these two regexes:
+
+  - "a handoff that names a changed file outside the lead task's paths
+    is refused": match
+    `change outside the allowed_paths of T1: src/lib/extra.txt`.
+  - "the handoff of a lead task must come from agent lead": match
+    `handoff.agent "backend" differs from the owner "lead"`.
+
+  Both texts come from `lib/run-controller.mjs` and `lib/run-evidence.mjs`,
+  are the same for every owner, and are not changed by this spec. Change
+  nothing else in the file.
+
+  ```yaml task-meta
+  id: T4
+  depends_on: [T1]
+  allowed_paths:
+    - test/run-cli.test.mjs
+  verification:
+    - node --check test/run-cli.test.mjs
+  ```
+
+- [ ] **T5** Tests for glob forms that reach the config or a sensitive name (`test`) → R2.8, R2.9
+
+  The final security review of run `20261211T114838Z-aa91fd` found two
+  gaps in the sensitive-set rule, now R2.8 and R2.9 (SEC-0016-F1, F2). Add failing tests to
+  `test/validate.test.mjs` and `test/run-cli.test.mjs` only:
+
+  - SEC-0016-F1: a `lead` path whose glob can match `aria.config.json`
+    is refused by `aria validate graph` and by `aria run plan`: `aria**`,
+    `aria.config.json**`, `ARIA**`, `Aria.Config.**`. `aria.config.json.md`
+    and `ariadne/**` stay accepted.
+  - SEC-0016-F2: a segment holding `**` is refused when the text before
+    `**`, case-folded, could start `.env` or `.dev.vars`, or could end a
+    `.pem` name: `.e**`, `.E**`, `.dev**`, `app/.en**`, `key.pe**`,
+    `KEY.PE**`, `certs/key.p**`. `.github/**`, `.eslintrc**` and
+    `docs/**` stay accepted.
+
+  Record the red run in the handoff. Change no existing test.
+
+  ```yaml task-meta
+  id: T5
+  depends_on: [T1, T4]
+  allowed_paths:
+    - test/validate.test.mjs
+    - test/run-cli.test.mjs
+  verification:
+    - node --check test/validate.test.mjs
+    - node --check test/run-cli.test.mjs
+  ```
+
+- [ ] **T6** Glob-aware config and segment checks (`engine`) → R2.8, R2.9
+
+  In `lib/execution-graph.mjs` only. Refuse a `lead` path when
+  `path === CONFIG_FILE` or `pathFitsTerritory(CONFIG_FILE, [path])`,
+  both case-folded (SEC-0016-F1). For a segment holding `**`, take the
+  case-folded text before `**`. Refuse it when `.env` or `.dev.vars`
+  starts with that text, or that text starts with one of them, or when
+  that text ends with a prefix of `.pem` that begins with `.p`
+  (SEC-0016-F2). `.eslintrc**` must stay accepted. Make T5's tests
+  green without editing them.
+
+  Run `20261211T134213Z-6ce13e` refused this task only on a T5 assertion
+  (see T7) after the implementation was complete. It is kept at
+  `.aria/handoffs/0016-T6-attempt.patch`. Apply it with
+  `git apply .aria/handoffs/0016-T6-attempt.patch` and check it against
+  this task before handing off. T6 does not depend on T3 and does not
+  run the whole suite: T3's implementation is committed (d76003b), and
+  T3, which depends on T6, reruns `npm test` after it.
+
+  ```yaml task-meta
+  id: T6
+  depends_on: [T5, T7]
+  allowed_paths:
+    - lib/execution-graph.mjs
+  verification:
+    - node --test test/validate.test.mjs test/run-cli.test.mjs
+  ```
+
+- [ ] **T7** Read the refused path from `run create`'s JSON, not the raw text (`test`) → R2.9
+
+  Run `20261211T134213Z-6ce13e` stopped here. The R2.9 refusal tests in
+  `test/run-cli.test.mjs` look for `"<path>"` in stdout, but the output
+  is JSON, where the quotes are escaped (`\"aria**\"`). Parse stdout and
+  assert that some entry of `problems` includes the path, quoted as the
+  graph check writes it (`lead path "aria**"`). Change nothing else in
+  the file.
+
+  ```yaml task-meta
+  id: T7
+  depends_on: [T5]
+  allowed_paths:
+    - test/run-cli.test.mjs
+  verification:
+    - node --check test/run-cli.test.mjs
+  ```
+
+## Lead checks before accepting
+
+- T1: run the new tests on T1's tree. The red run fails on assertions,
+  not on syntax or fixtures, and the R1.4 constant was computed before
+  any change to `lib/`.
+- T3 (SEC-0016-D3): the `hooks/tool-guard.mjs` diff is limited to
+  `actorOf` and the node filter in `actorTerritory`; the `lib/run-state.mjs`
+  diff to `planContract` and `graphProblems`; the `lib/config.mjs` diff
+  to `checkAgent`. `CONTROL_FILES`, the approval recording and the
+  sensitive snapshot are unchanged, and `workflows/` and `acceptCommand`
+  are untouched, and `planContract` adds `owner_problems` only when the
+  list is not empty.
+
+## Manual/external verification
+
+- R1.1 end to end, after release: in a scratch repo with the new
+  plugin, a spec with a `lead` task on `.github/**` passes
+  `aria validate graph`. The Lead does this after the plugin pin is
+  bumped (outside this run, which uses the pinned earlier plugin).
+
+## Done criteria
+
+- [ ] `npm test` green.
+- [ ] Every R#.# verified by `npm test`, or by the manual check above.
+- [ ] `security` reviewed the plan before dispatch and the change before
+  done (`lib/**`, `hooks/**`, `schema/**`, `skills/**`).
+- [ ] Follow-up issue opened for the case-sensitive `SENSITIVE_WRITE`
+  and `.git` checks of the tool guard (SEC-0016-P2).
+- [ ] Follow-up issue opened for an impact rule on `site/**`
+  (SEC-0016-D7).
+- [ ] After `aria run close`: `aria usage` table in the pull request,
+  version bumped and CHANGELOG section written (`CLAUDE.md`), `Status:`
+  updated in the three files.
+- [ ] Issue #82 closed by the pull request.
+- [ ] The draft pull request marked ready for review.

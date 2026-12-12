@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- A task owned by `lead` is accepted in the execution graph, and the spec and
+  orchestrate skills say how it runs (#82).
+
 ## 0.2.7 — 2026-12-09
 
 Ships spec 0015.
